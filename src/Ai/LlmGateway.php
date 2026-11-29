@@ -50,6 +50,9 @@ class LlmGateway
     public function chat(LlmModel $model, MessageBag $messages, ?float $temperature = null, ?int $maxTokens = null, array $tools = []): ChatResponse
     {
         $this->assertUsable($model, ModelKind::Chat);
+        if ([] !== $tools && !$this->platforms->supportsToolCalling($model)) {
+            throw new LlmException(\sprintf('Das Modell "%s" unterstützt keine Werkzeug-Aufrufe. Bitte die Modellkonfiguration prüfen.', $model->getLabel()));
+        }
         $options = [];
         if (null !== $temperature) {
             $options['temperature'] = $temperature;

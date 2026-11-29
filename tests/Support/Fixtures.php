@@ -113,6 +113,7 @@ final class Fixtures
         $this->service(ProviderService::class)->save($provider, $apiKey, false, $approved, $this->admin);
 
         $chat = new LlmModel($provider, 'mock-chat', ModelKind::Chat, 'Mock Chat');
+        $chat->setSupportsToolCalling(true);
         $chat->setInputPricePerMillion(1.0);
         $chat->setOutputPricePerMillion(2.0);
         $embedding = new LlmModel($provider, 'mock-embed', ModelKind::Embedding, 'Mock Embed');

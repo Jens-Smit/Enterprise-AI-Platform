@@ -48,6 +48,15 @@ class LlmModel implements TenantOwnedInterface
     #[ORM\Column]
     private bool $enabled = true;
 
+    /**
+     * Explicit capability flag (P1.2): tool calling is only offered when the model is
+     * known to support it (bridge catalog) or an administrator confirmed it here.
+     * null = not assessed yet; for models unknown to the bridge catalogs this means
+     * "no tool calling".
+     */
+    #[ORM\Column(nullable: true)]
+    private ?bool $supportsToolCalling = null;
+
     #[ORM\Column(nullable: true)]
     #[Assert\Range(min: 1, max: 200000)]
     private ?int $maxOutputTokens = null;
@@ -123,6 +132,16 @@ class LlmModel implements TenantOwnedInterface
     public function isEnabled(): bool
     {
         return $this->enabled;
+    }
+
+    public function getSupportsToolCalling(): ?bool
+    {
+        return $this->supportsToolCalling;
+    }
+
+    public function setSupportsToolCalling(?bool $supports): void
+    {
+        $this->supportsToolCalling = $supports;
     }
 
     public function setEnabled(bool $enabled): void
