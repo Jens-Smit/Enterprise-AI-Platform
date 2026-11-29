@@ -66,11 +66,27 @@ final class ApprovalController extends AbstractAppController
         try {
             if ('approve' === $request->request->get('decision')) {
                 $service->approve($approval, $this->member(), $comment);
-                $this->addFlash(ApprovalStatus::Executed === $approval->getStatus() ? 'success' : 'error', (string) $approval->getResultMessage());
+                $this->addFlash(ApprovalStatus::Approved === $approval->getStatus() ? 'success' : 'error', (string) ($approval->getResultMessage() ?? 'Die Aktion wird ausgeführt.'));
             } else {
                 $service->reject($approval, $this->member(), $comment);
                 $this->addFlash('success', 'Die Anfrage wurde abgelehnt.');
             }
+        } catch (\DomainException $e) {
+            $this->addFlash('error', $e->getMessage());
+        }
+
+        return $this->redirectToRoute('app_approval_index');
+    }
+
+    #[Route('/{id}/cancel', name: 'app_approval_cancel', methods: ['POST'])]
+    public function cancel(Request $request, string $id, ApprovalService $service): Response
+    {
+        $approval = $this->findOr404($this->approvals, $id);
+        $this->denyAccessUnlessGranted(AppVoter::APPROVAL_DECIDE, $approval);
+        $this->requireCsrf($request, 'approval_'.$approval->getId());
+        try {
+            $service->cancel($approval, $this->member(), $this->optionalString($request, 'comment', 2000));
+            $this->addFlash('success', 'Die Anfrage wurde zurückgezogen; eine Ausführung wird verhindert.');
         } catch (\DomainException $e) {
             $this->addFlash('error', $e->getMessage());
         }

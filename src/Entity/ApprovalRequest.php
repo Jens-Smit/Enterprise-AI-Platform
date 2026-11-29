@@ -65,6 +65,9 @@ class ApprovalRequest implements TenantOwnedInterface
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $decidedAt = null;
 
+    #[ORM\OneToOne(mappedBy: 'approvalRequest', cascade: ['persist', 'remove'])]
+    private ?ApprovalExecutionJob $executionJob = null;
+
     #[ORM\Column(type: 'text', nullable: true)]
     private ?string $decisionComment = null;
 
@@ -165,22 +168,48 @@ class ApprovalRequest implements TenantOwnedInterface
         $this->decisionComment = $comment;
     }
 
-    public function markExecuted(User $by, ?string $comment, string $result): void
+    /**
+     * Human decision "yes". The external action is executed by the outbox job (P0.4),
+     * never inside the decision transaction.
+     */
+    public function markApproved(User $by, ?string $comment): void
     {
         $this->assertPending();
-        $this->status = ApprovalStatus::Executed;
+        $this->status = ApprovalStatus::Approved;
         $this->decidedBy = $by;
         $this->decidedAt = new \DateTimeImmutable();
+        $this->decisionComment = $comment;
+    }
+
+    public function isApproved(): bool
+    {
+        return ApprovalStatus::Approved === $this->status;
+    }
+
+    /** Withdraws a pending or approved request before its action has been executed. */
+    public function cancel(User $by, ?string $comment): void
+    {
+        if (\in_array($this->status, [ApprovalStatus::Executed, ApprovalStatus::Failed, ApprovalStatus::Rejected], true)) {
+            throw new \DomainException('The approval request has already been decided.');
+        }
+        $this->status = ApprovalStatus::Cancelled;
+        $this->decidedBy = $by;
+        $this->decidedAt = new \DateTimeImmutable();
+        $this->decisionComment = $comment;
+    }
+
+    public function markExecuted(?string $comment, string $result): void
+    {
+        $this->assertDecided();
+        $this->status = ApprovalStatus::Executed;
         $this->decisionComment = $comment;
         $this->resultMessage = $result;
     }
 
-    public function markFailed(User $by, ?string $comment, string $error): void
+    public function markFailed(?string $comment, string $error): void
     {
-        $this->assertPending();
+        $this->assertDecided();
         $this->status = ApprovalStatus::Failed;
-        $this->decidedBy = $by;
-        $this->decidedAt = new \DateTimeImmutable();
         $this->decisionComment = $comment;
         $this->resultMessage = mb_substr($error, 0, 2000);
     }
@@ -205,6 +234,11 @@ class ApprovalRequest implements TenantOwnedInterface
         return $this->resultMessage;
     }
 
+    public function getExecutionJob(): ?ApprovalExecutionJob
+    {
+        return $this->executionJob;
+    }
+
     public function getCreatedAt(): \DateTimeImmutable
     {
         return $this->createdAt;
@@ -214,6 +248,13 @@ class ApprovalRequest implements TenantOwnedInterface
     {
         if (!$this->isPending()) {
             throw new \DomainException('The approval request has already been decided.');
+        }
+    }
+
+    private function assertDecided(): void
+    {
+        if (!$this->isApproved()) {
+            throw new \DomainException('The approved action can no longer be finalized.');
         }
     }
 }

@@ -19,6 +19,7 @@ framework:
             messenger.bus.default: ~
         routing:
             App\Message\IndexDocument: async
+            App\Message\ExecuteApprovalAction: async
             Symfony\Component\Mailer\Messenger\SendEmailMessage: sync
 
 when@test:
@@ -26,3 +27,7 @@ when@test:
         messenger:
             transports:
                 async: 'in-memory://'
+            routing:
+                # Approved actions run inline (after the decision commit) so tests stay
+                # deterministic and observe the exact outbox semantics.
+                App\Message\ExecuteApprovalAction: sync
