@@ -18,6 +18,8 @@ final class RunResult
         public readonly array $toolActivity,
         public readonly int $promptTokens,
         public readonly int $completionTokens,
+        public readonly string $executionId = '',
+        public readonly int $durationMs = 0,
     ) {
     }
 }
