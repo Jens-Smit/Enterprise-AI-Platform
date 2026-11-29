@@ -68,9 +68,9 @@ final class ArgumentValidatorTest extends TestCase
         try {
             $validator->assertSchema(['type' => 'object', 'properties' => ['a' => ['type' => 'integer', 'multipleOf' => 2]]]);
             self::fail('unsupported keyword accepted');
-        } catch (\LogicException) {
+        } catch (\LogicException $e) {
+            self::assertStringContainsString('multipleOf', $e->getMessage());
         }
-        self::assertTrue(true);
     }
 
     public function testNestedObjectsAndArraysAreValidated(): void
@@ -133,7 +133,7 @@ final class ArgumentValidatorTest extends TestCase
 
             public function getParameters(): array
             {
-                return ['type' => 'object', 'properties' => ['a' => ['type' => 'string', 'pattern' => '^x$']], 'additionalProperties' => false];
+                return ['type' => 'object', 'properties' => ['a' => ['type' => 'string', 'description' => '', 'pattern' => '^x$']], 'required' => ['a'], 'additionalProperties' => false];
             }
 
             public function hasExternalEffect(): bool

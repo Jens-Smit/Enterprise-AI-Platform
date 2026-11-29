@@ -108,7 +108,7 @@ final class ArgumentValidator
             'integer' => \is_int($value),
             'number' => \is_int($value) || \is_float($value),
             'boolean' => \is_bool($value),
-            'array' => \is_array($value) && (array_is_list($value) || [] === $value),
+            'array' => \is_array($value) && array_is_list($value),
             'object' => \is_array($value),
             default => false,
         };
@@ -126,6 +126,8 @@ final class ArgumentValidator
             return $this->validateNumber($path, $value, $rules);
         }
         if (\is_array($value) && 'array' === $type) {
+            \assert(array_is_list($value));
+
             return $this->validateArray($path, $value, $rules);
         }
         if (\is_array($value) && 'object' === $type) {

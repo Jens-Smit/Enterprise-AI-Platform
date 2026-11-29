@@ -6,8 +6,8 @@ namespace App\Tests\Unit;
 
 use PHPUnit\Framework\TestCase;
 use Symfony\AI\Platform\Bridge\Anthropic;
-use Symfony\AI\Platform\Bridge\Generic;
 use Symfony\AI\Platform\Bridge\Gemini;
+use Symfony\AI\Platform\Bridge\Generic;
 use Symfony\AI\Platform\Bridge\Mistral;
 use Symfony\AI\Platform\Bridge\Ollama;
 use Symfony\AI\Platform\Bridge\OpenAi;
@@ -50,8 +50,8 @@ final class ProviderContractTest extends TestCase
                 'output' => [['type' => 'function_call', 'id' => 'fc_1', 'call_id' => 'call_1', 'name' => 'ask_agent', 'arguments' => '{"agent":"recht"}', 'status' => 'completed']],
                 'usage' => ['input_tokens' => 20, 'output_tokens' => 3, 'total_tokens' => 23],
             ]),
-            new MockResponse(json_encode(['error' => ['message' => 'Bad key']]), ['http_code' => 401, 'response_headers' => ['content-type' => 'application/json']]),
-            new MockResponse(json_encode(['error' => ['message' => 'Slow down']]), ['http_code' => 429, 'response_headers' => ['content-type' => 'application/json']]),
+            new MockResponse((string) json_encode(['error' => ['message' => 'Bad key']]), ['http_code' => 401, 'response_headers' => ['content-type' => 'application/json']]),
+            new MockResponse((string) json_encode(['error' => ['message' => 'Slow down']]), ['http_code' => 429, 'response_headers' => ['content-type' => 'application/json']]),
         ]);
         $platform = OpenAi\Factory::createPlatform('sk-test-key', $client);
 
@@ -82,7 +82,7 @@ final class ProviderContractTest extends TestCase
                 'stop_reason' => 'tool_use',
                 'usage' => ['input_tokens' => 25, 'output_tokens' => 9],
             ]),
-            new MockResponse(json_encode(['error' => ['message' => 'Bad key']]), ['http_code' => 401, 'response_headers' => ['content-type' => 'application/json']]),
+            new MockResponse((string) json_encode(['error' => ['message' => 'Bad key']]), ['http_code' => 401, 'response_headers' => ['content-type' => 'application/json']]),
         ]);
         $platform = Anthropic\Factory::createPlatform('test-key', $client);
 
@@ -110,7 +110,7 @@ final class ProviderContractTest extends TestCase
                 'candidates' => [['content' => ['role' => 'model', 'parts' => [['text' => 'Antwort C'], ['functionCall' => ['name' => 'ask_agent', 'args' => ['agent' => 'recht']]]]], 'finishReason' => 'STOP']],
                 'usageMetadata' => ['promptTokenCount' => 7, 'candidatesTokenCount' => 4],
             ]),
-            new MockResponse(json_encode(['error' => ['message' => 'Slow down', 'code' => 429]]), ['http_code' => 429, 'response_headers' => ['content-type' => 'application/json']]),
+            new MockResponse((string) json_encode(['error' => ['message' => 'Slow down', 'code' => 429]]), ['http_code' => 429, 'response_headers' => ['content-type' => 'application/json']]),
         ]);
         $platform = Gemini\Factory::createPlatform('test-key', $client);
 
@@ -134,7 +134,7 @@ final class ProviderContractTest extends TestCase
                 'choices' => [['index' => 0, 'finish_reason' => 'tool_calls', 'message' => ['role' => 'assistant', 'content' => '', 'tool_calls' => [['id' => 'call_9', 'type' => 'function', 'function' => ['name' => 'ask_agent', 'arguments' => '{}']]]]]],
                 'usage' => ['prompt_tokens' => 15, 'completion_tokens' => 2, 'total_tokens' => 17],
             ]),
-            new MockResponse(json_encode(['message' => 'Quota exceeded']), ['http_code' => 429, 'response_headers' => ['content-type' => 'application/json']]),
+            new MockResponse((string) json_encode(['message' => 'Quota exceeded']), ['http_code' => 429, 'response_headers' => ['content-type' => 'application/json']]),
         ]);
         $platform = Mistral\Factory::createPlatform('test-key', $client);
 
@@ -156,7 +156,7 @@ final class ProviderContractTest extends TestCase
                 return match ($model) {
                     'llama3.1' => ProviderContractTest::json(['capabilities' => ['completion', 'tools']]),
                     'nomic-embed-text' => ProviderContractTest::json(['capabilities' => ['embedding']]),
-                    default => new MockResponse(json_encode(['error' => 'model not found']), ['http_code' => 404, 'response_headers' => ['content-type' => 'application/json']]),
+                    default => new MockResponse((string) json_encode(['error' => 'model not found']), ['http_code' => 404, 'response_headers' => ['content-type' => 'application/json']]),
                 };
             }
             if (str_ends_with($path, '/api/chat')) {
@@ -198,8 +198,11 @@ final class ProviderContractTest extends TestCase
         self::assertSame('Antwort E', $result->getContent());
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     private static function json(array $data): MockResponse
     {
-        return new MockResponse(json_encode($data, \JSON_THROW_ON_ERROR), ['http_code' => 200, 'response_headers' => ['content-type' => 'application/json']]);
+        return new MockResponse((string) json_encode($data, \JSON_THROW_ON_ERROR), ['http_code' => 200, 'response_headers' => ['content-type' => 'application/json']]);
     }
 }

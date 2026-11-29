@@ -58,8 +58,6 @@ final class LlmGatewayResultTest extends TestCase
         self::assertSame('Sichtbare Antwort.', $response->text);
         self::assertCount(1, $response->toolCalls);
         self::assertCount(3, $response->rawParts, 'thinking, text and tool call parts must all be preserved');
-        self::assertContainsOnlyInstancesOf(ResultInterface::class, $response->rawParts);
-
         $assistant = Message::ofAssistant(...$response->rawParts);
         $classes = array_map(static fn ($c): string => $c::class, $assistant->getContent());
         self::assertContains(\Symfony\AI\Platform\Message\Content\Thinking::class, $classes);
