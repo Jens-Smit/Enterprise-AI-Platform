@@ -1,0 +1,34 @@
+{% extends 'base.html.twig' %}
+{% block title %}{{ agent ? 'Agent bearbeiten' : 'Neuer Agent' }}{% endblock %}
+{% block content %}
+    {{ include('components/_page_header.html.twig', {
+        title: agent ? agent.name ~ ' bearbeiten' : 'Neuer Agent',
+        back: agent ? {url: path('app_agent_show', {id: agent.id}), label: 'Zurück'} : {url: path('app_agent_index'), label: 'Agenten'},
+        subtitle: agent and agent.published ? 'Änderungen erzeugen einen neuen Entwurf. Die freigegebene Version bleibt bis zur nächsten Freigabe aktiv.' : null,
+    }) }}
+    {{ form_start(form) }}
+    {{ form_errors(form) }}
+    <div class="grid gap-6 lg:grid-cols-2">
+        <section class="card"><div class="card-header"><h2>Grunddaten</h2></div><div class="card-body">
+            {{ form_row(form.name) }}{{ form_row(form.slug) }}{{ form_row(form.description) }}{{ form_row(form.orgUnit) }}{{ form_row(form.visibleUnits) }}
+        </div></section>
+        <section class="card"><div class="card-header"><h2>Modell</h2></div><div class="card-body">
+            {{ form_row(form.chatModel) }}{{ form_row(form.temperature) }}{{ form_row(form.maxOutputTokens) }}{{ form_row(form.monthlyTokenLimit) }}
+        </div></section>
+        <section class="card lg:col-span-2"><div class="card-header"><h2>Verhalten</h2></div><div class="card-body">
+            {{ form_row(form.systemPrompt) }}
+        </div></section>
+        <section class="card"><div class="card-header"><h2>Wissen</h2></div><div class="card-body">
+            {{ form_row(form.knowledgeBases) }}{{ form_row(form.retrievalTopK) }}
+        </div></section>
+        <section class="card"><div class="card-header"><h2>Werkzeuge</h2></div><div class="card-body">
+            {{ form_row(form.tools) }}{{ form_row(form.maxToolIterations) }}
+            <p class="help">Werkzeuge mit externer Wirkung (E-Mail, Agentenanfragen) erzeugen immer eine Freigabeanfrage oder benötigen eine Kommunikationsregel. Berechtigungen werden serverseitig bei jedem Aufruf geprüft.</p>
+        </div></section>
+    </div>
+    <div class="mt-6 flex gap-2">
+        <button class="btn btn-primary" type="submit">Speichern</button>
+        <a class="btn" href="{{ agent ? path('app_agent_show', {id: agent.id}) : path('app_agent_index') }}">Abbrechen</a>
+    </div>
+    {{ form_end(form) }}
+{% endblock %}

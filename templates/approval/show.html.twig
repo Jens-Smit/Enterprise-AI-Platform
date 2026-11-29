@@ -1,0 +1,47 @@
+{% extends 'base.html.twig' %}
+{% block title %}Freigabe{% endblock %}
+{% block content %}
+    {{ include('components/_page_header.html.twig', {title: approval.title, subtitle: approval.type.label ~ ' · ' ~ approval.status.label, back: {url: path('app_approval_index'), label: 'Freigaben'}}) }}
+    <div class="grid gap-6 lg:grid-cols-3">
+        <section class="card lg:col-span-2">
+            <div class="card-header"><h2>Details</h2></div>
+            <div class="card-body text-sm">
+                {% if approval.type.value == 'email_send' %}
+                    <dl class="space-y-2">
+                        <div><dt class="text-slate-500">Empfänger</dt><dd class="font-mono">{{ approval.payloadString('to') }}</dd></div>
+                        <div><dt class="text-slate-500">Betreff</dt><dd>{{ approval.payloadString('subject') }}</dd></div>
+                        <div><dt class="text-slate-500">Nachricht</dt><dd><pre class="rounded bg-slate-50 p-3 whitespace-pre-wrap">{{ approval.payloadString('body') }}</pre></dd></div>
+                    </dl>
+                {% else %}
+                    <dl class="space-y-2">
+                        <div><dt class="text-slate-500">Von → An</dt><dd>{{ approval.payloadString('sourceAgent') }} → {{ approval.payloadString('targetAgent') }}</dd></div>
+                        <div><dt class="text-slate-500">Zweck der Regel</dt><dd>{{ approval.payloadString('purpose') }}</dd></div>
+                        <div><dt class="text-slate-500">Datenkategorie</dt><dd>{{ approval.payloadString('category') }}</dd></div>
+                        <div><dt class="text-slate-500">Anfrage</dt><dd><pre class="rounded bg-slate-50 p-3 whitespace-pre-wrap">{{ approval.payloadString('question') }}</pre></dd></div>
+                    </dl>
+                {% endif %}
+                {% if approval.resultMessage %}<div class="flash flash-info mt-4">{{ approval.resultMessage }}</div>{% endif %}
+            </div>
+        </section>
+        <section class="card">
+            <div class="card-header"><h2>Entscheidung</h2></div>
+            <div class="card-body text-sm">
+                <p class="mb-3">Angefragt von {{ approval.requestedBy ? approval.requestedBy.displayName : '–' }} am {{ approval.createdAt|dt }}{% if approval.agent %} über „{{ approval.agent.name }}“{% endif %}.</p>
+                {% if approval.decidedBy %}
+                    <p class="mb-3">Entschieden von {{ approval.decidedBy.displayName }} am {{ approval.decidedAt|dt }}.{% if approval.decisionComment %}<br>Kommentar: {{ approval.decisionComment }}{% endif %}</p>
+                {% endif %}
+                {% if canDecide %}
+                    <form method="post" action="{{ path('app_approval_decide', {id: approval.id}) }}">
+                        <input type="hidden" name="_token" value="{{ csrf_token('approval_' ~ approval.id) }}">
+                        <label class="label" for="comment">Kommentar (optional)</label>
+                        <input class="input mb-3" id="comment" name="comment" maxlength="2000">
+                        <div class="flex gap-2">
+                            <button class="btn btn-primary" name="decision" value="approve" type="submit">Freigeben und ausführen</button>
+                            <button class="btn btn-danger" name="decision" value="reject" type="submit">Ablehnen</button>
+                        </div>
+                    </form>
+                {% endif %}
+            </div>
+        </section>
+    </div>
+{% endblock %}

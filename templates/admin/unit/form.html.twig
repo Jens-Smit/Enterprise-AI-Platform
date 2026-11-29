@@ -1,0 +1,5 @@
+{% extends 'base.html.twig' %}
+{% block title %}{{ unit ? 'Einheit bearbeiten' : 'Neue Einheit' }}{% endblock %}
+{% block content %}
+    {{ include('components/_simple_form_page.html.twig', {title: unit ? unit.name ~ ' bearbeiten' : 'Neue Organisationseinheit', back: {url: path('admin_unit_index'), label: 'Organisation'}}) }}
+{% endblock %}

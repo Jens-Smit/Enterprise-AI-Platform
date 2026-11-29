@@ -1,0 +1,2 @@
+{% set colors = {pending: 'badge-gray', indexing: 'badge-blue', indexed: 'badge-green', failed: 'badge-red', revoked: 'badge-yellow'} %}
+<span class="badge {{ colors[document.status.value]|default('badge-gray') }}">{{ document.status.label }}</span>

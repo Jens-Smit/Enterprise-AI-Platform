@@ -1,0 +1,22 @@
+{% extends 'base.html.twig' %}
+{% block title %}Wissen{% endblock %}
+{% block content %}
+    <div class="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div>
+            <h1>Wissensdatenbanken</h1>
+            <p class="muted mt-1">Sie sehen nur Wissensdatenbanken und Dokumente, für die Sie Leserechte haben. Agenten beantworten Fragen ausschließlich mit diesen Inhalten.</p>
+        </div>
+        {% if canCreate %}<a class="btn btn-primary" href="{{ path('app_knowledge_new') }}">Neue Wissensdatenbank</a>{% endif %}
+    </div>
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {% for kb in knowledgeBases %}
+            <a href="{{ path('app_knowledge_show', {id: kb.id}) }}" class="card card-body block hover:border-brand-500">
+                <div class="font-medium text-ink">{{ kb.name }}</div>
+                <p class="muted mt-1">{{ kb.description|default('Keine Beschreibung.') }}</p>
+                <p class="mt-2 text-xs text-slate-500">{{ kb.scopeUnit ? kb.scopeUnit.path : 'Gesamtes Unternehmen' }} · {{ kb.dataCategory.label }} · {{ kb.embeddingModel ? 'semantisch + Volltext' : 'Volltext' }}</p>
+            </a>
+        {% else %}
+            <div class="card card-body muted">Keine Wissensdatenbanken verfügbar.</div>
+        {% endfor %}
+    </div>
+{% endblock %}

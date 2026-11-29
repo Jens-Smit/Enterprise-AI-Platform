@@ -1,0 +1,5 @@
+{% extends 'base.html.twig' %}
+{% block title %}Einstellungen{% endblock %}
+{% block content %}
+    {{ include('components/_simple_form_page.html.twig', {title: 'Unternehmenseinstellungen', back: {url: path('app_dashboard'), label: 'Übersicht'}}) }}
+{% endblock %}

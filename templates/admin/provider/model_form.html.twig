@@ -1,0 +1,5 @@
+{% extends 'base.html.twig' %}
+{% block title %}{{ model ? model.label : 'Neues Modell' }}{% endblock %}
+{% block content %}
+    {{ include('components/_simple_form_page.html.twig', {title: model ? model.label ~ ' bearbeiten' : 'Neues Modell', subtitle: 'Provider: ' ~ provider.name, back: {url: path('admin_provider_index'), label: 'KI-Provider'}}) }}
+{% endblock %}

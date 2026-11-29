@@ -1,0 +1,29 @@
+{% extends 'base.html.twig' %}
+{% block title %}Wissensvorschläge{% endblock %}
+{% block content %}
+    <h1 class="mb-1">Wissensvorschläge</h1>
+    <p class="muted mb-4">Vorschläge von Mitarbeitenden und Agenten werden erst nach Ihrer Prüfung Teil einer Wissensdatenbank.</p>
+    <div class="mb-4 flex gap-2">
+        {% for s in statuses %}
+            <a class="btn btn-sm {{ s == status ? 'btn-primary' }}" href="{{ path('app_proposal_index', {status: s.value}) }}">{{ s.label }}</a>
+        {% endfor %}
+    </div>
+    <div class="card overflow-x-auto">
+        <table class="table">
+            <thead><tr><th>Titel</th><th>Wissensdatenbank</th><th>Herkunft</th><th>Kategorie</th><th>Eingereicht</th></tr></thead>
+            <tbody>
+            {% for p in proposals %}
+                <tr>
+                    <td><a href="{{ path('app_proposal_show', {id: p.id}) }}">{{ p.title }}</a></td>
+                    <td>{{ p.knowledgeBase.name }}</td>
+                    <td>{{ p.proposedBy ? p.proposedBy.displayName : '–' }}{% if p.proposedViaAgent %} <span class="badge badge-blue">via {{ p.proposedViaAgent.name }}</span>{% endif %}</td>
+                    <td>{{ p.dataCategory.label }}</td>
+                    <td class="whitespace-nowrap">{{ p.createdAt|dt }}</td>
+                </tr>
+            {% else %}
+                <tr><td colspan="5" class="muted">Keine Vorschläge in dieser Ansicht.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% endblock %}

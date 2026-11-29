@@ -1,0 +1,9 @@
+{# Generic card form page: title, back {url,label}, form, optional subtitle #}
+{{ include('components/_page_header.html.twig') }}
+<div class="card max-w-3xl"><div class="card-body">
+    {{ form_start(form) }}
+        {{ form_widget(form) }}
+        <button class="btn btn-primary" type="submit">Speichern</button>
+        <a class="btn" href="{{ back.url }}">Abbrechen</a>
+    {{ form_end(form) }}
+</div></div>

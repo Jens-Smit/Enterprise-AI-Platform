@@ -1,0 +1,23 @@
+{% extends 'base.html.twig' %}
+{% block title %}Rollen{% endblock %}
+{% block content %}
+    <div class="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div><h1>Rollen</h1><p class="muted mt-1">Sie können nur Berechtigungen vergeben, die Sie selbst besitzen.</p></div>
+        <a class="btn btn-primary" href="{{ path('admin_role_new') }}">Neue Rolle</a>
+    </div>
+    <div class="card overflow-x-auto">
+        <table class="table">
+            <thead><tr><th>Rolle</th><th>Geltungsbereich</th><th>Berechtigungen</th><th></th></tr></thead>
+            <tbody>
+            {% for r in roles %}
+                <tr>
+                    <td><a href="{{ path('admin_role_edit', {id: r.id}) }}" class="font-medium">{{ r.name }}</a>{% if r.system %} <span class="badge badge-gray">System</span>{% endif %}<div class="text-xs text-slate-500">{{ r.description }}</div></td>
+                    <td>{{ r.scope.label }}</td>
+                    <td class="text-xs">{{ r.permissions|map(p => p.label)|join(', ')|default('–') }}</td>
+                    <td class="text-right">{% if not r.system %}{{ include('components/_post_button.html.twig', {action: path('admin_role_delete', {id: r.id}), token: 'role_delete_' ~ r.id, label: 'Löschen', class: 'btn btn-sm btn-danger', confirm: 'Rolle löschen? Sie wird allen Personen entzogen.'}) }}{% endif %}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% endblock %}

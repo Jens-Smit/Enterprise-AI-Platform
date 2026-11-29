@@ -1,0 +1,24 @@
+{% extends 'base.html.twig' %}
+{% block title %}{{ kb ? 'Wissensdatenbank bearbeiten' : 'Neue Wissensdatenbank' }}{% endblock %}
+{% block content %}
+    {{ include('components/_page_header.html.twig', {title: kb ? kb.name ~ ' bearbeiten' : 'Neue Wissensdatenbank', back: kb ? {url: path('app_knowledge_show', {id: kb.id}), label: 'Zurück'} : {url: path('app_knowledge_index'), label: 'Wissen'}}) }}
+    <div class="card max-w-3xl"><div class="card-body">
+        {{ form_start(form) }}
+            {{ form_widget(form) }}
+            <button class="btn btn-primary" type="submit">Speichern</button>
+        {{ form_end(form) }}
+    </div></div>
+    {% if kb %}
+        <div class="card mt-6 max-w-3xl border-red-200">
+            <div class="card-header"><h2 class="text-red-700">Wissensdatenbank löschen</h2></div>
+            <div class="card-body">
+                <p class="muted mb-3">Löscht alle Dokumente, Dateien und Indizes unwiderruflich. Agenten verlieren den Zugriff.</p>
+                <form method="post" action="{{ path('app_knowledge_delete', {id: kb.id}) }}" class="flex flex-wrap items-end gap-2">
+                    <input type="hidden" name="_token" value="{{ csrf_token('kb_delete_' ~ kb.id) }}">
+                    <div class="flex-1"><label class="label" for="confirm_name">Zur Bestätigung den Namen eingeben</label><input class="input" id="confirm_name" name="confirm_name" required autocomplete="off"></div>
+                    <button class="btn btn-danger" type="submit">Endgültig löschen</button>
+                </form>
+            </div>
+        </div>
+    {% endif %}
+{% endblock %}

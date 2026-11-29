@@ -1,0 +1,17 @@
+{% extends 'base.html.twig' %}
+{% block title %}Wissen vorschlagen{% endblock %}
+{% block content %}
+    {{ include('components/_page_header.html.twig', {title: 'Wissen vorschlagen', subtitle: kb.name ~ ' – Ihr Vorschlag wird vor der Übernahme geprüft.', back: {url: path('app_knowledge_show', {id: kb.id}), label: 'Zurück'}}) }}
+    <div class="card max-w-4xl"><div class="card-body">
+        {{ form_start(form) }}
+            {{ form_widget(form) }}
+            <div class="mb-4">
+                <label class="label" for="category">Datenkategorie</label>
+                <select class="input" id="category" name="category">
+                    {% for c in categories %}<option value="{{ c.value }}">{{ c.label }}</option>{% endfor %}
+                </select>
+            </div>
+            <button class="btn btn-primary" type="submit">Vorschlag einreichen</button>
+        {{ form_end(form) }}
+    </div></div>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% for type, messages in app.flashes(['success', 'error', 'info']) %}
+    {% for message in messages %}
+        <div class="flash flash-{{ type }}" role="{{ type == 'error' ? 'alert' : 'status' }}">{{ message }}</div>
+    {% endfor %}
+{% endfor %}
+{% for link in app.flashes('invite_link') %}
+    <div class="flash flash-info" data-controller="clipboard">
+        <p class="mb-2 font-medium">Einladungslink (wird nur jetzt angezeigt, 7 Tage gültig):</p>
+        <div class="flex gap-2">
+            <input class="input font-mono text-xs" readonly value="{{ link }}" data-clipboard-target="source" aria-label="Einladungslink">
+            <button type="button" class="btn" data-clipboard-target="button" data-action="clipboard#copy">Kopieren</button>
+        </div>
+        <p class="help">Geben Sie den Link nur an die eingeladene Person weiter.</p>
+    </div>
+{% endfor %}

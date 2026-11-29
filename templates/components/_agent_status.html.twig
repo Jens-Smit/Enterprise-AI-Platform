@@ -1,0 +1,2 @@
+{% set colors = {draft: 'badge-gray', testing: 'badge-blue', review: 'badge-yellow', active: 'badge-green', retired: 'badge-red'} %}
+<span class="badge {{ colors[agent.status]|default('badge-gray') }}">{{ agent.statusEnum.label }}</span>

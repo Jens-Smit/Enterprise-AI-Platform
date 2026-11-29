@@ -1,0 +1,5 @@
+{% extends 'base.html.twig' %}
+{% block title %}Neues Unternehmen{% endblock %}
+{% block content %}
+    {{ include('components/_simple_form_page.html.twig', {title: 'Neues Unternehmen anlegen', subtitle: 'Legt den Mandanten mit Standardrollen und Wurzel-Einheit an und lädt den Unternehmensadministrator ein.', back: {url: path('platform_tenants'), label: 'Unternehmen'}}) }}
+{% endblock %}

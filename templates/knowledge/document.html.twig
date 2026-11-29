@@ -1,0 +1,55 @@
+{% extends 'base.html.twig' %}
+{% block title %}{{ document.title }}{% endblock %}
+{% block content %}
+    {% set kb = document.knowledgeBase %}
+    <div class="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div>
+            <a href="{{ path('app_knowledge_show', {id: kb.id}) }}" class="text-sm">← {{ kb.name }}</a>
+            <h1>{{ document.title }} {{ include('components/_doc_status.html.twig') }}</h1>
+            <p class="muted mt-1">Version {{ document.version }} · erstellt {{ document.createdAt|dt }}{% if document.createdBy %} von {{ document.createdBy.displayName }}{% endif %}{% if document.indexedAt %} · indiziert {{ document.indexedAt|dt }} ({{ document.chunkCount }} Abschnitte){% endif %}</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            {% if document.storagePath %}<a class="btn" href="{{ path('app_document_download', {id: document.id}) }}">Herunterladen ({{ document.sizeBytes|filesize }})</a>{% endif %}
+            {% if canManage %}
+                {% if document.sourceType != 'upload' %}<a class="btn" href="{{ path('app_document_edit', {id: document.id}) }}">Bearbeiten</a>{% endif %}
+                {% if document.revoked %}
+                    {{ include('components/_post_button.html.twig', {action: path('app_document_action', {id: document.id, action: 'restore'}), token: 'document_restore_' ~ document.id, label: 'Wiederherstellen'}) }}
+                {% else %}
+                    {{ include('components/_post_button.html.twig', {action: path('app_document_action', {id: document.id, action: 'reindex'}), token: 'document_reindex_' ~ document.id, label: 'Neu indizieren'}) }}
+                    {{ include('components/_post_button.html.twig', {action: path('app_document_action', {id: document.id, action: 'revoke'}), token: 'document_revoke_' ~ document.id, label: 'Widerrufen', class: 'btn btn-danger', confirm: 'Dokument widerrufen? Agenten verwenden es dann nicht mehr.'}) }}
+                {% endif %}
+                {{ include('components/_post_button.html.twig', {action: path('app_document_action', {id: document.id, action: 'delete'}), token: 'document_delete_' ~ document.id, label: 'Löschen', class: 'btn btn-danger', confirm: 'Dokument endgültig löschen?'}) }}
+            {% endif %}
+        </div>
+    </div>
+    {% if document.errorMessage and document.status.value == 'failed' %}
+        <div class="flash flash-error">Indexierung fehlgeschlagen: {{ document.errorMessage }}</div>
+    {% endif %}
+    {% if document.revoked %}
+        <div class="flash flash-info">Widerrufen am {{ document.revokedAt|dt }}{% if document.revokedBy %} durch {{ document.revokedBy.displayName }}{% endif %}. Das Dokument wird von Agenten nicht verwendet.</div>
+    {% endif %}
+
+    <div class="grid gap-6 lg:grid-cols-3">
+        <section class="card lg:col-span-2">
+            <div class="card-header"><h2>Inhalt</h2>{% if document.originalFilename %}<span class="text-xs text-slate-500">{{ document.originalFilename }}</span>{% endif %}</div>
+            <div class="card-body">
+                {% if document.content %}
+                    <div class="prose-chat max-h-[70vh] overflow-auto">{{ document.content }}</div>
+                {% else %}
+                    <p class="muted">Der extrahierte Text ist erst nach der Indexierung verfügbar.</p>
+                {% endif %}
+            </div>
+        </section>
+        {% if canManage and restrictionForm %}
+            <section class="card">
+                <div class="card-header"><h2>Zugriff</h2></div>
+                <div class="card-body">
+                    {{ form_start(restrictionForm) }}
+                        {{ form_widget(restrictionForm) }}
+                        <button class="btn btn-primary" type="submit">Speichern</button>
+                    {{ form_end(restrictionForm) }}
+                </div>
+            </section>
+        {% endif %}
+    </div>
+{% endblock %}

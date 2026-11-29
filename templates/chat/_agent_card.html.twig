@@ -1,0 +1,8 @@
+<div class="card card-body flex flex-col">
+    <div class="font-medium text-ink">{{ agent.activeVersion ? agent.activeVersion.snapshot.name : agent.name }}</div>
+    <p class="muted mt-1 flex-1">{{ (agent.activeVersion ? agent.activeVersion.snapshot.description : agent.description)|default('Keine Beschreibung.') }}</p>
+    <form method="post" action="{{ path('app_chat_start', {agentId: agent.id}) }}" class="mt-3">
+        <input type="hidden" name="_token" value="{{ csrf_token('chat_start') }}">
+        <button class="btn btn-primary btn-sm" type="submit">Neue Unterhaltung</button>
+    </form>
+</div>

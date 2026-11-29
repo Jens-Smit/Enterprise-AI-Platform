@@ -1,0 +1,12 @@
+{% extends 'base.html.twig' %}
+{% block title %}Datei hochladen{% endblock %}
+{% block content %}
+    {{ include('components/_page_header.html.twig', {title: 'Datei hochladen', subtitle: kb.name, back: {url: path('app_knowledge_show', {id: kb.id}), label: 'Zurück'}}) }}
+    <div class="card max-w-3xl"><div class="card-body">
+        {{ form_start(form) }}
+            {{ form_widget(form) }}
+            <p class="help mb-4">Der Inhalt wird serverseitig geprüft (Dateityp anhand des Inhalts, Größe, Struktur). Gescannte PDFs ohne Textebene werden nicht unterstützt (keine OCR).</p>
+            <button class="btn btn-primary" type="submit">Hochladen</button>
+        {{ form_end(form) }}
+    </div></div>
+{% endblock %}

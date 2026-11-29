@@ -1,0 +1,51 @@
+{% extends 'base.html.twig' %}
+{% block title %}Übersicht{% endblock %}
+{% block content %}
+    <h1 class="mb-1">Guten Tag, {{ app.user.displayName }}</h1>
+    <p class="muted mb-6">{{ app.user.tenant.name }}</p>
+
+    {% if pendingApprovalCount > 0 or pendingProposalCount > 0 %}
+        <div class="mb-6 grid gap-3 sm:grid-cols-2">
+            {% if pendingApprovalCount > 0 %}
+                <a href="{{ path('app_approval_index') }}" class="card card-body block hover:border-brand-500">
+                    <div class="text-2xl font-semibold text-ink">{{ pendingApprovalCount }}</div>
+                    <div class="muted">offene Freigabe{{ pendingApprovalCount == 1 ? '' : 'n' }} warten auf Ihre Entscheidung</div>
+                </a>
+            {% endif %}
+            {% if pendingProposalCount > 0 %}
+                <a href="{{ path('app_proposal_index') }}" class="card card-body block hover:border-brand-500">
+                    <div class="text-2xl font-semibold text-ink">{{ pendingProposalCount }}</div>
+                    <div class="muted">Wissensvorschl{{ pendingProposalCount == 1 ? 'ag' : 'äge' }} zur Prüfung</div>
+                </a>
+            {% endif %}
+        </div>
+    {% endif %}
+
+    <div class="grid gap-6 lg:grid-cols-3">
+        <section class="lg:col-span-2">
+            <h2 class="mb-3">Ihre Agenten</h2>
+            {% if agents is empty %}
+                <div class="card card-body muted">Für Sie ist derzeit kein Agent freigegeben. Wenden Sie sich an Ihre Administration.</div>
+            {% else %}
+                <div class="grid gap-3 sm:grid-cols-2">
+                    {% for agent in agents %}
+                        {{ include('chat/_agent_card.html.twig', {agent: agent}) }}
+                    {% endfor %}
+                </div>
+            {% endif %}
+        </section>
+        <section>
+            <h2 class="mb-3">Letzte Unterhaltungen</h2>
+            <div class="card divide-y divide-slate-100">
+                {% for c in conversations %}
+                    <a href="{{ path('app_chat_show', {id: c.id}) }}" class="block px-4 py-3 hover:bg-slate-50">
+                        <div class="truncate text-sm font-medium text-ink">{{ c.title }}</div>
+                        <div class="text-xs text-slate-500">{{ c.agent.name }}{% if c.test %} · Test{% endif %} · {{ c.updatedAt|dt }}</div>
+                    </a>
+                {% else %}
+                    <p class="muted px-4 py-3">Noch keine Unterhaltungen.</p>
+                {% endfor %}
+            </div>
+        </section>
+    </div>
+{% endblock %}

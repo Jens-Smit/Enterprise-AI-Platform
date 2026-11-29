@@ -1,0 +1,54 @@
+{% extends 'base.html.twig' %}
+{% block title %}KI-Provider{% endblock %}
+{% block content %}
+    <div class="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div><h1>KI-Provider und Modelle</h1><p class="muted mt-1">API-Schlüssel werden verschlüsselt gespeichert und nie angezeigt. Nur freigegebene Provider können von Agenten verwendet werden.</p></div>
+        <a class="btn btn-primary" href="{{ path('admin_provider_new') }}">Neuer Provider</a>
+    </div>
+    {% for provider in providers %}
+        <section class="card mb-6">
+            <div class="card-header">
+                <div>
+                    <h2>{{ provider.name }} <span class="text-sm font-normal text-slate-500">{{ provider.type.label }}</span></h2>
+                    <div class="mt-1 flex flex-wrap gap-1">
+                        {% if provider.approved %}<span class="badge badge-green">freigegeben{% if provider.approvedBy %} von {{ provider.approvedBy.displayName }}{% endif %}</span>{% else %}<span class="badge badge-yellow">nicht freigegeben</span>{% endif %}
+                        {% if not provider.enabled %}<span class="badge badge-red">deaktiviert</span>{% endif %}
+                        <span class="badge {{ provider.allowPersonalData ? 'badge-blue' : 'badge-gray' }}">{{ provider.allowPersonalData ? 'personenbezogene Daten erlaubt' : 'keine personenbezogenen Daten' }}</span>
+                        {% if provider.dataRegion %}<span class="badge badge-gray">{{ provider.dataRegion }}</span>{% endif %}
+                        <span class="badge badge-gray">{{ provider.hasApiKey ? 'Schlüssel …' ~ provider.apiKeyHint : 'kein Schlüssel' }}</span>
+                        {% if provider.allowedUnits is not empty %}<span class="badge badge-gray">nur: {{ provider.allowedUnits|map(u => u.name)|join(', ') }}</span>{% endif %}
+                    </div>
+                </div>
+                <div class="flex gap-2">
+                    <a class="btn btn-sm" href="{{ path('admin_model_new', {id: provider.id}) }}">+ Modell</a>
+                    <a class="btn btn-sm" href="{{ path('admin_provider_edit', {id: provider.id}) }}">Bearbeiten</a>
+                    {{ include('components/_post_button.html.twig', {action: path('admin_provider_delete', {id: provider.id}), token: 'provider_delete_' ~ provider.id, label: 'Löschen', class: 'btn btn-sm btn-danger', confirm: 'Provider und alle Modelle löschen?'}) }}
+                </div>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="table">
+                    <thead><tr><th>Modell</th><th>Art</th><th>Preis Ein/Aus je 1 Mio.</th><th>Status</th><th class="text-right">Aktionen</th></tr></thead>
+                    <tbody>
+                    {% for m in models[provider.id.toRfc4122] %}
+                        <tr>
+                            <td>{{ m.label }}<div class="font-mono text-xs text-slate-500">{{ m.modelName }}</div></td>
+                            <td>{{ m.kind.label }}</td>
+                            <td>{{ m.inputPricePerMillion ?? '–' }} / {{ m.outputPricePerMillion ?? '–' }}</td>
+                            <td>{% if m.enabled %}<span class="badge badge-green">aktiv</span>{% else %}<span class="badge badge-gray">inaktiv</span>{% endif %}</td>
+                            <td class="space-x-1 text-right whitespace-nowrap">
+                                {{ include('components/_post_button.html.twig', {action: path('admin_model_test', {id: m.id}), token: 'model_test_' ~ m.id, label: 'Verbindung testen', class: 'btn btn-sm'}) }}
+                                <a class="btn btn-sm" href="{{ path('admin_model_edit', {id: m.id}) }}">Bearbeiten</a>
+                                {{ include('components/_post_button.html.twig', {action: path('admin_model_delete', {id: m.id}), token: 'model_delete_' ~ m.id, label: 'Löschen', class: 'btn btn-sm btn-danger', confirm: 'Modell löschen?'}) }}
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr><td colspan="5" class="muted">Noch keine Modelle.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    {% else %}
+        <div class="card card-body muted">Noch kein Provider konfiguriert. Legen Sie z. B. einen lokalen Ollama-Server oder einen Cloud-Anbieter an.</div>
+    {% endfor %}
+{% endblock %}

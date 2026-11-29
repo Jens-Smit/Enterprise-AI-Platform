@@ -1,0 +1,7 @@
+<tr>
+    <td><a href="{{ path('app_approval_show', {id: a.id}) }}">{{ a.title }}</a></td>
+    <td>{{ a.type.label }}</td>
+    <td>{{ a.requestedBy ? a.requestedBy.displayName : '–' }}{% if a.agent %}<div class="text-xs text-slate-500">via {{ a.agent.name }}</div>{% endif %}</td>
+    <td>{% set c = {pending: 'badge-yellow', executed: 'badge-green', rejected: 'badge-gray', failed: 'badge-red'} %}<span class="badge {{ c[a.status.value] }}">{{ a.status.label }}</span></td>
+    <td class="whitespace-nowrap">{{ a.createdAt|dt }}</td>
+</tr>

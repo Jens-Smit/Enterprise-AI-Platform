@@ -1,0 +1,5 @@
+{% extends 'base.html.twig' %}
+{% block title %}Kommunikationsregel{% endblock %}
+{% block content %}
+    {{ include('components/_simple_form_page.html.twig', {title: rule ? 'Regel bearbeiten' : 'Neue Kommunikationsregel', subtitle: 'Personenbezogene und vertrauliche Kategorien werden zusätzlich nur zugelassen, wenn beide beteiligten Provider dafür freigegeben sind.', back: {url: path('admin_communication_index'), label: 'Agenten-Kommunikation'}}) }}
+{% endblock %}

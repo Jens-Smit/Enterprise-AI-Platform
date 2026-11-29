@@ -1,0 +1,28 @@
+{% extends 'base.html.twig' %}
+{% block title %}Nutzung & Kosten{% endblock %}
+{% block content %}
+    <div class="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div>
+            <h1>Nutzung & Kosten</h1>
+            <p class="muted mt-1">Aggregierte Werte seit {{ since|dt('d.m.Y') }}{% if scoped %} – nur Ihre Organisationseinheiten{% endif %}. Es werden keine Gesprächsinhalte angezeigt. Kosten sind Schätzungen auf Basis der hinterlegten Modellpreise.</p>
+        </div>
+        <form method="get" class="flex items-end gap-2">
+            <label class="label" for="months">Zeitraum</label>
+            <select class="input" id="months" name="months">
+                {% for m in [0, 2, 5, 11] %}<option value="{{ m }}" {{ m == months ? 'selected' }}>{{ m == 0 ? 'Aktueller Monat' : 'Letzte ' ~ (m + 1) ~ ' Monate' }}</option>{% endfor %}
+            </select>
+            <button class="btn" type="submit">Anzeigen</button>
+        </form>
+    </div>
+    <div class="mb-6 grid gap-3 sm:grid-cols-3">
+        <div class="card card-body"><div class="muted">Tokens im Zeitraum</div><div class="text-2xl font-semibold text-ink">{{ total|tokens }}</div></div>
+        <div class="card card-body"><div class="muted">Tokens im aktuellen Monat</div><div class="text-2xl font-semibold text-ink">{{ currentMonth|tokens }}</div></div>
+        <div class="card card-body"><div class="muted">Monatsbudget Unternehmen</div><div class="text-2xl font-semibold text-ink">{{ budget ? budget|tokens : '–' }}</div>{% if budget %}<div class="text-xs text-slate-500">{{ (currentMonth / budget * 100)|number_format(1, ',', '.') }} % verbraucht</div>{% endif %}</div>
+    </div>
+    <div class="grid gap-6 lg:grid-cols-2">
+        {{ include('admin/_usage_table.html.twig', {title: 'Nach Agent', column: 'Agent', rows: byAgent}) }}
+        {{ include('admin/_usage_table.html.twig', {title: 'Nach Organisationseinheit', column: 'Einheit', rows: byUnit}) }}
+        {{ include('admin/_usage_table.html.twig', {title: 'Nach Modell', column: 'Modell', rows: byModel}) }}
+        {{ include('admin/_usage_table.html.twig', {title: 'Nach Zweck', column: 'Zweck', rows: byPurpose}) }}
+    </div>
+{% endblock %}

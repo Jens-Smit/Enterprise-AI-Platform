@@ -1,0 +1,27 @@
+{% extends 'base.html.twig' %}
+{% block title %}Organisation{% endblock %}
+{% block content %}
+    <div class="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div><h1>Organisationsstruktur</h1><p class="muted mt-1">Bereiche, Abteilungen und Teams. Rechte mit Geltungsbereich „Eigene Einheiten“ gelten jeweils inklusive aller Untereinheiten.</p></div>
+        <a class="btn btn-primary" href="{{ path('admin_unit_new') }}">Neue Einheit</a>
+    </div>
+    <div class="card overflow-x-auto">
+        <table class="table">
+            <thead><tr><th>Einheit</th><th>Art</th><th>Monatsbudget</th><th class="text-right">Aktionen</th></tr></thead>
+            <tbody>
+            {% for row in tree %}
+                <tr>
+                    <td><span class="text-slate-300">{% if row.depth > 0 %}{% for i in 1..row.depth %}— {% endfor %}{% endif %}</span>{{ row.unit.name }}</td>
+                    <td>{{ row.unit.type.label }}</td>
+                    <td>{{ row.unit.monthlyTokenBudget ? row.unit.monthlyTokenBudget|tokens ~ ' Tokens' : '–' }}</td>
+                    <td class="space-x-1 text-right whitespace-nowrap">
+                        <a class="btn btn-sm" href="{{ path('admin_unit_new', {parent: row.unit.id}) }}">+ Untereinheit</a>
+                        <a class="btn btn-sm" href="{{ path('admin_unit_edit', {id: row.unit.id}) }}">Bearbeiten</a>
+                        {{ include('components/_post_button.html.twig', {action: path('admin_unit_delete', {id: row.unit.id}), token: 'unit_delete_' ~ row.unit.id, label: 'Löschen', class: 'btn btn-sm btn-danger', confirm: 'Einheit löschen?'}) }}
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends 'base.html.twig' %}
+{% block title %}Benutzer{% endblock %}
+{% block content %}
+    <div class="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div><h1>Benutzer</h1><p class="muted mt-1">Neue Personen werden per Einladungslink angelegt; Passwörter legt jede Person selbst fest.</p></div>
+        <a class="btn btn-primary" href="{{ path('admin_user_new') }}">Person einladen</a>
+    </div>
+    <div class="card overflow-x-auto">
+        <table class="table">
+            <thead><tr><th>Name</th><th>Einheiten</th><th>Rollen</th><th>MFA</th><th>Letzte Anmeldung</th><th>Status</th></tr></thead>
+            <tbody>
+            {% for u in users %}
+                <tr>
+                    <td><a href="{{ path('admin_user_edit', {id: u.id}) }}" class="font-medium">{{ u.displayName }}</a><div class="text-xs text-slate-500">{{ u.email }}</div></td>
+                    <td>{{ u.orgUnits|map(x => x.name)|join(', ')|default('–') }}</td>
+                    <td>{{ u.tenantRoles|map(r => r.name)|join(', ')|default('–') }}</td>
+                    <td>{% if u.mfaEnabled %}<span class="badge badge-green">aktiv</span>{% else %}<span class="badge badge-gray">–</span>{% endif %}</td>
+                    <td class="whitespace-nowrap">{{ u.lastLoginAt ? u.lastLoginAt|dt : 'noch nie (Einladung offen)' }}</td>
+                    <td>{% if u.active %}<span class="badge badge-green">aktiv</span>{% else %}<span class="badge badge-red">deaktiviert</span>{% endif %}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends 'base.html.twig' %}
+{% block title %}Gesprächseinsicht{% endblock %}
+{% block content %}
+    <h1 class="mb-1">Gesprächseinsicht</h1>
+    <div class="flash flash-info mb-6">Unterhaltungen sind privat. Eine Einsicht ist nur in begründeten Ausnahmefällen zulässig (z. B. Sicherheitsvorfall, rechtliche Verpflichtung). Jede Einsicht wird mit Ihrer Begründung im Audit-Log festgehalten und ist für die betroffene Person sichtbar.</div>
+    <div class="card overflow-x-auto">
+        <table class="table">
+            <thead><tr><th>Person</th><th>Agent</th><th>Nachrichten</th><th>Zuletzt aktiv</th><th></th></tr></thead>
+            <tbody>
+            {% for c in conversations %}
+                <tr>
+                    <td>{{ c.user.displayName }}<div class="text-xs text-slate-500">{{ c.user.email }}</div></td>
+                    <td>{{ c.agent.name }}{% if c.test %} <span class="badge badge-yellow">Test</span>{% endif %}</td>
+                    <td>{{ c.messages|length }}</td>
+                    <td class="whitespace-nowrap">{{ c.updatedAt|dt }}</td>
+                    <td class="text-right">{% if is_granted('CONVERSATION_INSPECT', c) %}<a class="btn btn-sm" href="{{ path('admin_conversation_inspect', {id: c.id}) }}">Einsicht beantragen</a>{% else %}<span class="muted text-xs">eigene Unterhaltung</span>{% endif %}</td>
+                </tr>
+            {% else %}
+                <tr><td colspan="5" class="muted">Keine Unterhaltungen.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% endblock %}

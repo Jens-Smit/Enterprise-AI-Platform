@@ -1,0 +1,49 @@
+{% extends 'base.html.twig' %}
+{% block title %}{{ conversation.title }}{% endblock %}
+{% block content %}
+    <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div>
+            {% if conversation.test %}
+                <a href="{{ path('app_agent_show', {id: conversation.agent.id}) }}" class="text-sm">← Zurück zum Agenten</a>
+            {% else %}
+                <a href="{{ path('app_chat_index') }}" class="text-sm">← Alle Chats</a>
+            {% endif %}
+            <h1>{{ conversation.title }}</h1>
+            <p class="muted">
+                {{ conversation.agent.name }}
+                {% if conversation.test %}<span class="badge badge-yellow ml-1">Testmodus – aktueller Entwurf</span>{% elseif conversation.agentVersion %}<span class="badge badge-gray ml-1">Version {{ conversation.agentVersion.versionNumber }}</span>{% endif %}
+                {% if provider %}· Provider: {{ provider.name }}{% if provider.dataRegion %} ({{ provider.dataRegion }}){% endif %}{% endif %}
+            </p>
+        </div>
+        {{ include('components/_post_button.html.twig', {action: path('app_chat_delete', {id: conversation.id}), token: 'chat_delete', label: 'Unterhaltung löschen', class: 'btn btn-danger', confirm: 'Unterhaltung endgültig löschen?'}) }}
+    </div>
+
+    {% if provider and not provider.allowPersonalData %}
+        <div class="flash flash-info">Hinweis: Dieser Agent nutzt einen Provider ohne Freigabe für personenbezogene Daten. Bitte geben Sie keine personenbezogenen oder vertraulichen Daten ein.</div>
+    {% endif %}
+    {% if not writable %}
+        <div class="flash flash-error">Dieser Agent steht Ihnen derzeit nicht zur Verfügung. Die Unterhaltung kann nur gelesen werden.</div>
+    {% endif %}
+
+    <div data-controller="chat" data-chat-max-value="{{ maxChars }}">
+        <div class="card mb-4 max-h-[65vh] min-h-[16rem] overflow-y-auto p-4" data-chat-target="messages" aria-live="polite">
+            {% if conversation.messages is empty %}
+                <p class="muted text-center">Stellen Sie Ihre erste Frage.</p>
+            {% endif %}
+            {{ include('chat/_messages.html.twig', {messages: conversation.messages}) }}
+        </div>
+        <span id="ende"></span>
+        {% if writable %}
+            <form method="post" action="{{ path('app_chat_send', {id: conversation.id}) }}" data-chat-target="form" data-action="submit->chat#submit" class="card card-body">
+                <input type="hidden" name="_token" value="{{ csrf_token('chat_send') }}">
+                <label for="message" class="label">Ihre Nachricht</label>
+                <textarea id="message" name="message" rows="3" class="input" required maxlength="{{ maxChars }}" data-chat-target="input" data-action="keydown->chat#keydown input->chat#updateCounter" placeholder="Nachricht eingeben – Enter sendet, Umschalt+Enter für neue Zeile"></textarea>
+                <div class="mt-2 flex items-center justify-between gap-3">
+                    <span class="text-xs text-slate-400" data-chat-target="counter"></span>
+                    <span class="text-sm" data-chat-target="status" hidden></span>
+                    <button type="submit" class="btn btn-primary" data-chat-target="submit">Senden</button>
+                </div>
+            </form>
+        {% endif %}
+    </div>
+{% endblock %}

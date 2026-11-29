@@ -1,0 +1,56 @@
+{% extends 'base.html.twig' %}
+{% block title %}Agenten-Kommunikation{% endblock %}
+{% block content %}
+    <div class="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div><h1>Agenten-Kommunikation</h1><p class="muted mt-1">Agenten dürfen andere Agenten nur über den Vermittler und nur mit einer gültigen Regel anfragen. Alles andere wird verweigert und protokolliert.</p></div>
+        <a class="btn btn-primary" href="{{ path('admin_communication_new') }}">Neue Regel</a>
+    </div>
+    <h2 class="mb-2">Regeln</h2>
+    <div class="card mb-8 overflow-x-auto">
+        <table class="table">
+            <thead><tr><th>Von</th><th>An</th><th>Zweck</th><th>Kategorien</th><th>Bedingungen</th><th></th></tr></thead>
+            <tbody>
+            {% for r in rules %}
+                <tr>
+                    <td>{{ r.sourceAgent ? r.sourceAgent.name : 'Einheit: ' ~ r.sourceUnit.path }}</td>
+                    <td>{{ r.targetAgent.name }}</td>
+                    <td class="text-xs">{{ r.purpose }}</td>
+                    <td class="text-xs">{{ r.allowedCategories|map(c => c.label)|join(', ') }}</td>
+                    <td class="space-y-1">
+                        {% if not r.isEffective(date()) %}<span class="badge badge-gray">nicht wirksam</span>{% else %}<span class="badge badge-green">wirksam</span>{% endif %}
+                        {% if r.requiresApproval %}<span class="badge badge-yellow">Freigabe</span>{% endif %}
+                        {% if r.logContent %}<span class="badge badge-blue">Inhalte protokolliert</span>{% endif %}
+                        {% if r.validUntil %}<div class="text-xs text-slate-500">bis {{ r.validUntil|dt }}</div>{% endif %}
+                    </td>
+                    <td class="space-x-1 text-right whitespace-nowrap">
+                        <a class="btn btn-sm" href="{{ path('admin_communication_edit', {id: r.id}) }}">Bearbeiten</a>
+                        {{ include('components/_post_button.html.twig', {action: path('admin_communication_delete', {id: r.id}), token: 'rule_delete_' ~ r.id, label: 'Löschen', class: 'btn btn-sm btn-danger', confirm: 'Regel löschen?'}) }}
+                    </td>
+                </tr>
+            {% else %}
+                <tr><td colspan="6" class="muted">Keine Regeln – Agenten-Anfragen sind vollständig gesperrt.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <h2 class="mb-2">Letzte Anfragen</h2>
+    <div class="card overflow-x-auto">
+        <table class="table">
+            <thead><tr><th>Zeit</th><th>Von → An</th><th>Ausgelöst von</th><th>Kategorie</th><th>Status</th><th>Inhalt</th></tr></thead>
+            <tbody>
+            {% for m in messages %}
+                <tr>
+                    <td class="whitespace-nowrap">{{ m.createdAt|dt }}</td>
+                    <td>{{ m.sourceAgent ? m.sourceAgent.name : '–' }} → {{ m.targetAgent ? m.targetAgent.name : '–' }}</td>
+                    <td>{{ m.requestedBy ? m.requestedBy.displayName : '–' }}</td>
+                    <td>{{ m.category.label }}</td>
+                    <td>{{ m.status.label }}{% if m.reason %}<div class="text-xs text-slate-500">{{ m.reason }}</div>{% endif %}</td>
+                    <td class="text-xs">{% if m.requestText %}<details><summary class="cursor-pointer">anzeigen</summary><p class="mt-1 whitespace-pre-wrap"><strong>Frage:</strong> {{ m.requestText }}</p>{% if m.responseText %}<p class="mt-1 whitespace-pre-wrap"><strong>Antwort:</strong> {{ m.responseText }}</p>{% endif %}</details>{% else %}<span class="text-slate-400">nicht protokolliert</span>{% endif %}</td>
+                </tr>
+            {% else %}
+                <tr><td colspan="6" class="muted">Noch keine Anfragen.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% endblock %}

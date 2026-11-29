@@ -1,0 +1,41 @@
+{% extends 'base.html.twig' %}
+{% block title %}Vorschlag prüfen{% endblock %}
+{% block content %}
+    {{ include('components/_page_header.html.twig', {title: proposal.title, subtitle: 'Für „' ~ proposal.knowledgeBase.name ~ '“ · ' ~ proposal.dataCategory.label ~ ' · ' ~ proposal.status.label, back: {url: path('app_proposal_index'), label: 'Vorschläge'}}) }}
+    <div class="grid gap-6 lg:grid-cols-3">
+        <section class="card lg:col-span-2">
+            <div class="card-header"><h2>Inhalt</h2></div>
+            <div class="card-body">
+                {% if proposal.status.value == 'pending' %}
+                    <form method="post" id="decision">
+                        <input type="hidden" name="_token" value="{{ csrf_token('proposal_' ~ proposal.id) }}">
+                        <label class="label" for="content">Inhalt (vor der Übernahme bearbeitbar)</label>
+                        <textarea class="input mb-4 font-mono text-sm" id="content" name="content" rows="18">{{ proposal.content }}</textarea>
+                        <label class="label" for="comment">Kommentar (optional)</label>
+                        <input class="input mb-4" id="comment" name="comment" maxlength="2000">
+                        <div class="flex gap-2">
+                            <button class="btn btn-primary" type="submit" name="decision" value="approve">Übernehmen</button>
+                            <button class="btn btn-danger" type="submit" name="decision" value="reject">Ablehnen</button>
+                        </div>
+                    </form>
+                {% else %}
+                    <div class="prose-chat">{{ proposal.content }}</div>
+                {% endif %}
+            </div>
+        </section>
+        <section class="card">
+            <div class="card-header"><h2>Herkunft</h2></div>
+            <dl class="card-body space-y-2 text-sm">
+                <div><dt class="text-slate-500">Eingereicht von</dt><dd>{{ proposal.proposedBy ? proposal.proposedBy.displayName : '–' }}</dd></div>
+                {% if proposal.proposedViaAgent %}<div><dt class="text-slate-500">Über Agent</dt><dd>{{ proposal.proposedViaAgent.name }}</dd></div>{% endif %}
+                <div><dt class="text-slate-500">Anlass</dt><dd>{{ proposal.origin|default('–') }}</dd></div>
+                <div><dt class="text-slate-500">Zeitpunkt</dt><dd>{{ proposal.createdAt|dt }}</dd></div>
+                {% if proposal.reviewer %}
+                    <div><dt class="text-slate-500">Geprüft von</dt><dd>{{ proposal.reviewer.displayName }} am {{ proposal.reviewedAt|dt }}</dd></div>
+                    <div><dt class="text-slate-500">Kommentar</dt><dd>{{ proposal.reviewComment|default('–') }}</dd></div>
+                {% endif %}
+                {% if proposal.resultingDocument %}<div><dt class="text-slate-500">Dokument</dt><dd><a href="{{ path('app_document_show', {id: proposal.resultingDocument.id}) }}">{{ proposal.resultingDocument.title }}</a></dd></div>{% endif %}
+            </dl>
+        </section>
+    </div>
+{% endblock %}

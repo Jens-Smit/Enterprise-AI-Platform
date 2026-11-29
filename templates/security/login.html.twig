@@ -1,0 +1,23 @@
+{% extends 'security/_layout.html.twig' %}
+{% block title %}Anmelden{% endblock %}
+{% block card %}
+    <h1 class="mb-4 text-xl">Anmelden</h1>
+    {% if error %}
+        <div class="flash flash-error" role="alert">{{ error.messageKey|trans(error.messageData, 'security') }}</div>
+    {% endif %}
+    <form method="post" action="{{ path('app_login') }}">
+        <div class="mb-4">
+            <label class="label" for="email">E-Mail</label>
+            <input class="input" type="email" id="email" name="email" value="{{ last_username }}" autocomplete="username" required autofocus>
+        </div>
+        <div class="mb-4">
+            <label class="label" for="password">Passwort</label>
+            <input class="input" type="password" id="password" name="password" autocomplete="current-password" required>
+        </div>
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
+        <button class="btn btn-primary w-full" type="submit">Anmelden</button>
+    </form>
+{% endblock %}
+{% block below %}
+    <p class="mt-4 text-center text-sm"><a href="{{ path('app_password_forgot') }}">Passwort vergessen?</a></p>
+{% endblock %}

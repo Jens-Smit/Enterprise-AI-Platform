@@ -1,0 +1,29 @@
+{% extends 'base.html.twig' %}
+{% block title %}Agenten{% endblock %}
+{% block content %}
+    <div class="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div>
+            <h1>Agenten</h1>
+            <p class="muted mt-1">Lebenszyklus: Entwurf → Test → Review → Aktiv. Nur freigegebene Versionen sind für Mitarbeitende nutzbar.</p>
+        </div>
+        {% if canCreate %}<a class="btn btn-primary" href="{{ path('app_agent_new') }}">Neuer Agent</a>{% endif %}
+    </div>
+    <div class="card overflow-x-auto">
+        <table class="table">
+            <thead><tr><th>Name</th><th>Einheit</th><th>Status</th><th>Freigegebene Version</th><th>Geändert</th></tr></thead>
+            <tbody>
+            {% for agent in agents %}
+                <tr>
+                    <td><a href="{{ path('app_agent_show', {id: agent.id}) }}" class="font-medium">{{ agent.name }}</a><div class="text-xs text-slate-500 font-mono">{{ agent.slug }}</div></td>
+                    <td>{{ agent.orgUnit.path }}</td>
+                    <td>{{ include('components/_agent_status.html.twig') }}</td>
+                    <td>{{ agent.activeVersion ? 'v' ~ agent.activeVersion.versionNumber : '–' }}</td>
+                    <td class="whitespace-nowrap">{{ agent.updatedAt|dt }}</td>
+                </tr>
+            {% else %}
+                <tr><td colspan="5" class="muted">Noch keine Agenten.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% endblock %}

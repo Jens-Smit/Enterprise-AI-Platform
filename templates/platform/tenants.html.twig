@@ -1,0 +1,27 @@
+{% extends 'base.html.twig' %}
+{% block title %}Unternehmen{% endblock %}
+{% block content %}
+    <div class="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div><h1>Unternehmen (Mandanten)</h1><p class="muted mt-1">Plattformbetrieb: Sie verwalten Mandanten, haben aber keinen Zugriff auf deren Inhalte.</p></div>
+        <a class="btn btn-primary" href="{{ path('platform_tenant_new') }}">Neues Unternehmen</a>
+    </div>
+    <div class="card overflow-x-auto">
+        <table class="table">
+            <thead><tr><th>Name</th><th>Kürzel</th><th>Benutzer</th><th>Angelegt</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+            {% for t in tenants %}
+                <tr>
+                    <td class="font-medium">{{ t.name }}</td>
+                    <td class="font-mono text-xs">{{ t.slug }}</td>
+                    <td>{{ userCounts[t.id.toRfc4122]|default(0) }}</td>
+                    <td class="whitespace-nowrap">{{ t.createdAt|dt('d.m.Y') }}</td>
+                    <td>{% if t.active %}<span class="badge badge-green">aktiv</span>{% else %}<span class="badge badge-red">deaktiviert</span>{% endif %}</td>
+                    <td class="text-right">{{ include('components/_post_button.html.twig', {action: path('platform_tenant_toggle', {id: t.id}), token: 'tenant_toggle_' ~ t.id, label: t.active ? 'Deaktivieren' : 'Aktivieren', class: t.active ? 'btn btn-sm btn-danger' : 'btn btn-sm', confirm: t.active ? 'Unternehmen deaktivieren? Alle Benutzer werden sofort abgemeldet.' : null}) }}</td>
+                </tr>
+            {% else %}
+                <tr><td colspan="6" class="muted">Noch keine Unternehmen.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% endblock %}

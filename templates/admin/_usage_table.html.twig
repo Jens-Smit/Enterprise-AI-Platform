@@ -1,0 +1,15 @@
+<section class="card">
+    <div class="card-header"><h2>{{ title }}</h2></div>
+    <div class="overflow-x-auto">
+        <table class="table">
+            <thead><tr><th>{{ column }}</th><th class="text-right">Anfragen</th><th class="text-right">Tokens</th><th class="text-right">Kosten (geschätzt)</th></tr></thead>
+            <tbody>
+            {% for r in rows %}
+                <tr><td>{{ r.label }}</td><td class="text-right">{{ r.requests|tokens }}</td><td class="text-right">{{ r.tokens|tokens }}</td><td class="text-right">{{ r.cost is not null ? r.cost|number_format(2, ',', '.') : '–' }}</td></tr>
+            {% else %}
+                <tr><td colspan="4" class="muted">Keine Nutzung im Zeitraum.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>

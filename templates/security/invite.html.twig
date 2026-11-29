@@ -1,0 +1,10 @@
+{% extends 'security/_layout.html.twig' %}
+{% block title %}Einladung annehmen{% endblock %}
+{% block card %}
+    <h1 class="mb-2 text-xl">Willkommen, {{ user.displayName }}</h1>
+    <p class="muted mb-4">Legen Sie ein Passwort für <strong>{{ user.email }}</strong> fest, um Ihr Konto zu aktivieren.</p>
+    {{ form_start(form) }}
+        {{ form_widget(form) }}
+        <button class="btn btn-primary w-full" type="submit">Konto aktivieren</button>
+    {{ form_end(form) }}
+{% endblock %}

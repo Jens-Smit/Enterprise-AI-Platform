@@ -1,0 +1,8 @@
+{# Usage: include('components/_post_button.html.twig', {action: url, token: 'csrf_id', label: '…', class: 'btn', confirm: 'optional message', fields: {name: value}}) #}
+<form method="post" action="{{ action }}" class="inline"{% if confirm is defined and confirm %} data-controller="confirm" data-confirm-message-value="{{ confirm }}" data-action="submit->confirm#submit"{% endif %}>
+    <input type="hidden" name="_token" value="{{ csrf_token(token) }}">
+    {% for name, value in fields|default({}) %}
+        <input type="hidden" name="{{ name }}" value="{{ value }}">
+    {% endfor %}
+    <button type="submit" class="{{ class|default('btn') }}">{{ label }}</button>
+</form>

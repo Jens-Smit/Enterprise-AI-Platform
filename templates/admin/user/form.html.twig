@@ -1,0 +1,35 @@
+{% extends 'base.html.twig' %}
+{% block title %}{{ user ? user.displayName : 'Person einladen' }}{% endblock %}
+{% block content %}
+    {{ include('components/_page_header.html.twig', {title: user ? user.displayName : 'Person einladen', subtitle: user ? user.email : 'Die Person erhält eine E-Mail mit einem Link (7 Tage gültig), um ihr Passwort festzulegen.', back: {url: path('admin_user_index'), label: 'Benutzer'}}) }}
+    <div class="grid gap-6 lg:grid-cols-3">
+        <div class="card lg:col-span-2"><div class="card-body">
+            {{ form_start(form) }}
+                {{ form_widget(form) }}
+                <button class="btn btn-primary" type="submit">{{ user ? 'Speichern' : 'Einladen' }}</button>
+                <a class="btn" href="{{ path('admin_user_index') }}">Abbrechen</a>
+            {{ form_end(form) }}
+        </div></div>
+        {% if user and user != app.user %}
+            <div class="space-y-4">
+                <section class="card card-body text-sm">
+                    <h3 class="mb-2">Zwei-Faktor-Anmeldung</h3>
+                    <p class="muted mb-3">{{ user.mfaEnabled ? 'Aktiv. Zurücksetzen z. B. bei Geräteverlust.' : 'Nicht eingerichtet.' }}</p>
+                    {% if user.mfaEnabled %}{{ include('components/_post_button.html.twig', {action: path('admin_user_reset_mfa', {id: user.id}), token: 'user_reset_mfa_' ~ user.id, label: 'MFA zurücksetzen', confirm: 'Zwei-Faktor-Anmeldung dieser Person zurücksetzen?'}) }}{% endif %}
+                </section>
+                {% if not user.lastLoginAt and user.active %}
+                    <section class="card card-body text-sm">
+                        <h3 class="mb-2">Einladung</h3>
+                        <p class="muted mb-3">Die Person hat sich noch nie angemeldet.</p>
+                        {{ include('components/_post_button.html.twig', {action: path('admin_user_invite', {id: user.id}), token: 'user_invite_' ~ user.id, label: 'Einladung erneut senden'}) }}
+                    </section>
+                {% endif %}
+                <section class="card card-body text-sm border-red-200">
+                    <h3 class="mb-2 text-red-700">Konto löschen</h3>
+                    <p class="muted mb-3">Löscht das Konto und alle privaten Unterhaltungen der Person. Audit-Einträge bleiben erhalten. Alternativ: Konto deaktivieren.</p>
+                    {{ include('components/_post_button.html.twig', {action: path('admin_user_delete', {id: user.id}), token: 'user_delete_' ~ user.id, label: 'Endgültig löschen', class: 'btn btn-danger', confirm: 'Konto und alle Unterhaltungen dieser Person endgültig löschen?'}) }}
+                </section>
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}

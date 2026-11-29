@@ -1,0 +1,41 @@
+{% extends 'base.html.twig' %}
+{% block title %}Audit-Log{% endblock %}
+{% block content %}
+    <div class="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div><h1>Audit-Log</h1><p class="muted mt-1">Unveränderliches, hash-verkettetes Protokoll aller sicherheitsrelevanten Vorgänge. Geheimnisse werden vor dem Speichern entfernt.</p></div>
+        <div class="flex gap-2">
+            <a class="btn" href="{{ path('admin_audit_export', filters|filter(v => v is not null)) }}">CSV exportieren</a>
+            {{ include('components/_post_button.html.twig', {action: path('admin_audit_verify'), token: 'audit_verify', label: 'Integrität prüfen', class: 'btn btn-primary'}) }}
+        </div>
+    </div>
+    <form method="get" class="card card-body mb-4 grid gap-3 sm:grid-cols-4">
+        <div><label class="label" for="f_action">Aktion (Präfix)</label><input class="input" id="f_action" name="action" value="{{ filters.action }}" placeholder="z. B. agent."></div>
+        <div><label class="label" for="f_actor">Akteur</label><input class="input" id="f_actor" name="actor" value="{{ filters.actor }}"></div>
+        <div><label class="label" for="f_outcome">Ergebnis</label><select class="input" id="f_outcome" name="outcome"><option value="">alle</option>{% for o in outcomes %}<option value="{{ o.value }}" {{ filters.outcome == o.value ? 'selected' }}>{{ o.label }}</option>{% endfor %}</select></div>
+        <div class="flex items-end"><button class="btn" type="submit">Filtern</button></div>
+    </form>
+    <div class="card overflow-x-auto">
+        <table class="table">
+            <thead><tr><th>#</th><th>Zeit</th><th>Aktion</th><th>Ergebnis</th><th>Akteur</th><th>Ressource</th><th>Details</th></tr></thead>
+            <tbody>
+            {% for e in entries %}
+                <tr>
+                    <td class="text-xs text-slate-400">{{ e.id }}</td>
+                    <td class="whitespace-nowrap">{{ e.createdAt|dt('d.m.Y H:i:s') }}</td>
+                    <td class="font-mono text-xs">{{ e.action }}</td>
+                    <td>{% set c = {success: 'badge-green', denied: 'badge-yellow', failure: 'badge-red'} %}<span class="badge {{ c[e.outcome]|default('badge-gray') }}">{{ e.outcome }}</span></td>
+                    <td>{{ e.actorLabel|default(e.actorType) }}<div class="text-xs text-slate-400">{{ e.actorType }}{% if e.ipAddress %} · {{ e.ipAddress }}{% endif %}</div></td>
+                    <td class="text-xs">{{ e.resourceType }}{% if e.resourceId %}<div class="font-mono text-slate-400">{{ e.resourceId|slice(0, 13) }}…</div>{% endif %}</td>
+                    <td class="text-xs">{% if e.context is not empty %}<details><summary class="cursor-pointer">anzeigen</summary><pre class="mt-1 max-w-md overflow-auto whitespace-pre-wrap">{{ e.context|json_encode(constant('JSON_PRETTY_PRINT') b-or constant('JSON_UNESCAPED_UNICODE') b-or constant('JSON_UNESCAPED_SLASHES')) }}</pre></details>{% endif %}</td>
+                </tr>
+            {% else %}
+                <tr><td colspan="7" class="muted">Keine Einträge.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="mt-4 flex justify-between">
+        {% if page > 1 %}<a class="btn" href="{{ path('admin_audit', filters|filter(v => v is not null)|merge({page: page - 1})) }}">← Neuere</a>{% else %}<span></span>{% endif %}
+        {% if hasNext %}<a class="btn" href="{{ path('admin_audit', filters|filter(v => v is not null)|merge({page: page + 1})) }}">Ältere →</a>{% endif %}
+    </div>
+{% endblock %}

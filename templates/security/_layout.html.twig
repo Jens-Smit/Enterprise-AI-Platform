@@ -1,0 +1,13 @@
+{% extends 'base.html.twig' %}
+{% block body %}
+    <div class="flex min-h-screen items-center justify-center px-4 py-10">
+        <div class="w-full max-w-md">
+            <div class="mb-6 text-center">
+                <div class="text-xl font-semibold text-ink">{{ app_name }}</div>
+            </div>
+            {{ include('components/_flashes.html.twig') }}
+            <div class="card"><div class="card-body">{% block card %}{% endblock %}</div></div>
+            {% block below %}{% endblock %}
+        </div>
+    </div>
+{% endblock %}

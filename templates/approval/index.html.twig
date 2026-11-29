@@ -1,0 +1,21 @@
+{% extends 'base.html.twig' %}
+{% block title %}Freigaben{% endblock %}
+{% block content %}
+    <h1 class="mb-1">Freigaben</h1>
+    <p class="muted mb-6">Aktionen mit externer Wirkung werden erst nach menschlicher Freigabe ausgeführt. Eigene Anfragen können nicht selbst freigegeben werden.</p>
+    {% for section in [
+        {title: 'Wartet auf Ihre Entscheidung', items: pending, empty: 'Keine offenen Anfragen.'},
+        {title: 'Meine Anfragen', items: mine, empty: 'Sie haben keine Anfragen gestellt.'},
+        {title: 'Zuletzt entschieden', items: decided, empty: 'Keine entschiedenen Anfragen.'},
+    ] %}
+        <h2 class="mb-2 mt-6">{{ section.title }}</h2>
+        <div class="card overflow-x-auto">
+            <table class="table">
+                <thead><tr><th>Anfrage</th><th>Art</th><th>Angefragt von</th><th>Status</th><th>Zeitpunkt</th></tr></thead>
+                <tbody>
+                {% for a in section.items %}{{ include('approval/_row.html.twig') }}{% else %}<tr><td colspan="5" class="muted">{{ section.empty }}</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% endfor %}
+{% endblock %}

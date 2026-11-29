@@ -1,0 +1,8 @@
+<div class="mb-6 flex flex-wrap items-start justify-between gap-3">
+    <div>
+        {% if back is defined and back %}<a href="{{ back.url }}" class="text-sm">← {{ back.label }}</a>{% endif %}
+        <h1>{{ title }}</h1>
+        {% if subtitle is defined and subtitle %}<p class="muted mt-1">{{ subtitle }}</p>{% endif %}
+    </div>
+    {% if actions is defined %}<div class="flex flex-wrap gap-2">{{ actions }}</div>{% endif %}
+</div>

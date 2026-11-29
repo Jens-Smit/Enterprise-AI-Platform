@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>{% block title %}{{ app_name }}{% endblock %} · {{ app_name }}</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="{{ asset('styles/app.css') }}">
+    {% block importmap %}{{ importmap('app', {nonce: csp_nonce()}) }}{% endblock %}
+</head>
+<body class="min-h-screen">
+{% block body %}
+    {% set route = app.request.attributes.get('_route', '') %}
+    {% set current_user = app.user %}
+    <div class="flex min-h-screen">
+        <aside class="hidden w-64 shrink-0 flex-col bg-slate-900 px-3 py-5 md:flex">
+            <a href="{{ path('app_dashboard') }}" class="mb-6 block px-3 text-base font-semibold text-white hover:text-white">{{ app_name }}</a>
+            {% if current_user and current_user.tenant %}
+                <nav aria-label="Hauptnavigation">
+                    <a class="nav-link {{ route == 'app_dashboard' ? 'nav-link-active' }}" href="{{ path('app_dashboard') }}">Übersicht</a>
+                    <a class="nav-link {{ route starts with 'app_chat' ? 'nav-link-active' }}" href="{{ path('app_chat_index') }}">Chats</a>
+                    <a class="nav-link {{ route starts with 'app_knowledge' or route starts with 'app_document' ? 'nav-link-active' }}" href="{{ path('app_knowledge_index') }}">Wissen</a>
+                    {% if is_granted('PERM_agent.manage') or is_granted('PERM_agent.approve') %}
+                        <a class="nav-link {{ route starts with 'app_agent' ? 'nav-link-active' }}" href="{{ path('app_agent_index') }}">Agenten</a>
+                    {% endif %}
+                    {% if is_granted('PERM_knowledge.review') %}
+                        <a class="nav-link {{ route starts with 'app_proposal' ? 'nav-link-active' }}" href="{{ path('app_proposal_index') }}">Wissensvorschläge</a>
+                    {% endif %}
+                    <a class="nav-link {{ route starts with 'app_approval' ? 'nav-link-active' }}" href="{{ path('app_approval_index') }}">Freigaben</a>
+
+                    {% set adminLinks = [
+                        {perm: 'org.manage', route: 'admin_unit_index', prefix: 'admin_unit', label: 'Organisation'},
+                        {perm: 'user.manage', route: 'admin_user_index', prefix: 'admin_user', label: 'Benutzer'},
+                        {perm: 'role.manage', route: 'admin_role_index', prefix: 'admin_role', label: 'Rollen'},
+                        {perm: 'provider.manage', route: 'admin_provider_index', prefix: 'admin_provider', label: 'KI-Provider'},
+                        {perm: 'communication.manage', route: 'admin_communication_index', prefix: 'admin_communication', label: 'Agenten-Kommunikation'},
+                        {perm: 'usage.read', route: 'admin_usage', prefix: 'admin_usage', label: 'Nutzung & Kosten'},
+                        {perm: 'audit.read', route: 'admin_audit', prefix: 'admin_audit', label: 'Audit-Log'},
+                        {perm: 'conversation.inspect', route: 'admin_conversation_index', prefix: 'admin_conversation', label: 'Gesprächseinsicht'},
+                        {perm: 'tenant.settings', route: 'admin_settings', prefix: 'admin_settings', label: 'Einstellungen'},
+                    ] %}
+                    {% set visibleAdmin = adminLinks|filter(l => is_granted('PERM_' ~ l.perm)) %}
+                    {% if visibleAdmin is not empty %}
+                        <div class="nav-section">Administration</div>
+                        {% for link in visibleAdmin %}
+                            <a class="nav-link {{ route starts with link.prefix ? 'nav-link-active' }}" href="{{ path(link.route) }}">{{ link.label }}</a>
+                        {% endfor %}
+                    {% endif %}
+                </nav>
+            {% elseif is_granted('ROLE_PLATFORM_ADMIN') %}
+                <nav aria-label="Plattform">
+                    <div class="nav-section">Plattformbetrieb</div>
+                    <a class="nav-link {{ route starts with 'platform_' ? 'nav-link-active' }}" href="{{ path('platform_tenants') }}">Unternehmen</a>
+                </nav>
+            {% endif %}
+            <div class="mt-auto border-t border-white/10 pt-4">
+                {% if current_user %}
+                    <div class="px-3 text-xs text-slate-400">{{ current_user.displayName }}<br><span class="text-slate-500">{{ current_user.tenant ? current_user.tenant.name : 'Plattformbetrieb' }}</span></div>
+                    <a class="nav-link mt-2" href="{{ path('app_account') }}">Mein Konto</a>
+                    <a class="nav-link" href="{{ logout_path() }}">Abmelden</a>
+                {% endif %}
+            </div>
+        </aside>
+
+        <div class="flex min-w-0 flex-1 flex-col">
+            <header class="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 md:hidden">
+                <a href="{{ path('app_dashboard') }}" class="font-semibold text-ink">{{ app_name }}</a>
+                <details class="relative">
+                    <summary class="btn btn-sm cursor-pointer list-none">Menü</summary>
+                    <div class="absolute right-0 z-10 mt-2 w-56 rounded-md border border-slate-200 bg-white p-2 shadow-lg">
+                        {% if current_user and current_user.tenant %}
+                            <a class="block px-2 py-1 text-sm" href="{{ path('app_chat_index') }}">Chats</a>
+                            <a class="block px-2 py-1 text-sm" href="{{ path('app_knowledge_index') }}">Wissen</a>
+                            <a class="block px-2 py-1 text-sm" href="{{ path('app_approval_index') }}">Freigaben</a>
+                        {% endif %}
+                        <a class="block px-2 py-1 text-sm" href="{{ path('app_account') }}">Mein Konto</a>
+                        <a class="block px-2 py-1 text-sm" href="{{ logout_path() }}">Abmelden</a>
+                    </div>
+                </details>
+            </header>
+            <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:px-8">
+                {{ include('components/_flashes.html.twig') }}
+                {% block content %}{% endblock %}
+            </main>
+        </div>
+    </div>
+{% endblock %}
+</body>
+</html>

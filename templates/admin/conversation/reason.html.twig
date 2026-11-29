@@ -1,0 +1,13 @@
+{% extends 'base.html.twig' %}
+{% block title %}Begründung{% endblock %}
+{% block content %}
+    {{ include('components/_page_header.html.twig', {title: 'Einsicht begründen', subtitle: 'Unterhaltung von ' ~ conversation.user.displayName ~ ' mit „' ~ conversation.agent.name ~ '“', back: {url: path('admin_conversation_index'), label: 'Gesprächseinsicht'}}) }}
+    <div class="card max-w-2xl"><div class="card-body">
+        <form method="post">
+            <input type="hidden" name="_token" value="{{ csrf_token('inspect_' ~ conversation.id) }}">
+            <label class="label" for="reason">Begründung (wird protokolliert und der Person angezeigt)</label>
+            <textarea class="input mb-4" id="reason" name="reason" rows="4" minlength="15" maxlength="1000" required></textarea>
+            <button class="btn btn-primary" type="submit">Einsicht nehmen</button>
+        </form>
+    </div></div>
+{% endblock %}

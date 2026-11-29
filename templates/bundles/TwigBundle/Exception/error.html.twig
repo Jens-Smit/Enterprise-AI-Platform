@@ -1,0 +1,17 @@
+{% extends 'base.html.twig' %}
+{% block title %}Fehler {{ status_code }}{% endblock %}
+{% block importmap %}{% endblock %}
+{% block body %}
+    <div class="flex min-h-screen items-center justify-center px-4">
+        <div class="card card-body max-w-md text-center">
+            <div class="text-4xl font-semibold text-ink">{{ status_code }}</div>
+            <p class="mt-2">
+                {% if status_code == 404 %}Die angeforderte Seite wurde nicht gefunden oder Sie haben keinen Zugriff darauf.
+                {% elseif status_code == 403 %}Sie haben keine Berechtigung für diese Aktion.
+                {% elseif status_code == 429 %}Zu viele Anfragen. Bitte warten Sie einen Moment.
+                {% else %}Es ist ein unerwarteter Fehler aufgetreten. Der Vorfall wurde protokolliert.{% endif %}
+            </p>
+            <a class="btn btn-primary mt-4" href="{{ path('app_dashboard') }}">Zur Übersicht</a>
+        </div>
+    </div>
+{% endblock %}

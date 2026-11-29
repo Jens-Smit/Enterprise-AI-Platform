@@ -1,0 +1,9 @@
+{% extends 'base.html.twig' %}
+{% block title %}Einsicht{% endblock %}
+{% block content %}
+    {{ include('components/_page_header.html.twig', {title: conversation.title, subtitle: conversation.user.displayName ~ ' · ' ~ conversation.agent.name ~ ' · protokollierte Einsicht', back: {url: path('admin_conversation_index'), label: 'Gesprächseinsicht'}}) }}
+    <div class="flash flash-info">Begründung: {{ reason }}</div>
+    <div class="card p-4">
+        {{ include('chat/_messages.html.twig', {messages: conversation.messages}) }}
+    </div>
+{% endblock %}

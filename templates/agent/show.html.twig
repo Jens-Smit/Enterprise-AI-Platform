@@ -1,0 +1,106 @@
+{% extends 'base.html.twig' %}
+{% block title %}{{ agent.name }}{% endblock %}
+{% block content %}
+    <div class="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div>
+            <a href="{{ path('app_agent_index') }}" class="text-sm">← Agenten</a>
+            <h1>{{ agent.name }} {{ include('components/_agent_status.html.twig') }}</h1>
+            <p class="muted mt-1"><span class="font-mono">{{ agent.slug }}</span> · {{ agent.orgUnit.path }}{% if agent.activeVersion %} · freigegeben: Version {{ agent.activeVersion.versionNumber }}{% endif %}</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            {% if canEdit %}<a class="btn" href="{{ path('app_agent_edit', {id: agent.id}) }}">Bearbeiten</a>{% endif %}
+            {% if problems is empty %}
+                {{ include('components/_post_button.html.twig', {action: path('app_agent_test', {id: agent.id}), token: 'agent_test_' ~ agent.id, label: 'Entwurf testen'}) }}
+            {% endif %}
+        </div>
+    </div>
+
+    {% if problems is not empty %}
+        <div class="flash flash-error"><p class="font-medium">Der Agent ist noch nicht vollständig:</p><ul class="mt-1 list-disc pl-5">{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul></div>
+    {% endif %}
+
+    <div class="grid gap-6 lg:grid-cols-3">
+        <div class="space-y-6 lg:col-span-2">
+            <section class="card">
+                <div class="card-header"><h2>Aktueller Arbeitsstand</h2><span class="text-xs text-slate-500">zuletzt bearbeitet {{ agent.updatedAt|dt }}{% if agent.lastEditedBy %} von {{ agent.lastEditedBy.displayName }}{% endif %}</span></div>
+                <dl class="card-body grid grid-cols-3 gap-x-4 gap-y-2 text-sm">
+                    <dt class="text-slate-500">Beschreibung</dt><dd class="col-span-2">{{ agent.description|default('–') }}</dd>
+                    <dt class="text-slate-500">Modell</dt><dd class="col-span-2">{{ agent.chatModel ? agent.chatModel.label ~ ' (' ~ agent.chatModel.provider.name ~ ')' : '–' }}</dd>
+                    <dt class="text-slate-500">Temperatur / Limit</dt><dd class="col-span-2">{{ agent.temperature ?? 'Standard' }} / {{ agent.maxOutputTokens ?? 'Standard' }} Tokens</dd>
+                    <dt class="text-slate-500">Wissensdatenbanken</dt><dd class="col-span-2">{{ agent.knowledgeBases|map(k => k.name)|join(', ')|default('keine') }} (Top {{ agent.retrievalTopK }})</dd>
+                    <dt class="text-slate-500">Werkzeuge</dt><dd class="col-span-2 font-mono text-xs">{{ agent.tools|join(', ')|default('keine') }}</dd>
+                    <dt class="text-slate-500">Sichtbar für</dt><dd class="col-span-2">{{ agent.visibleUnits|map(u => u.path)|join(', ')|default('alle Mitarbeitenden') }}</dd>
+                    <dt class="text-slate-500">Monatslimit</dt><dd class="col-span-2">{{ agent.monthlyTokenLimit ? agent.monthlyTokenLimit|tokens ~ ' Tokens' : 'unbegrenzt' }}</dd>
+                    <dt class="text-slate-500">Systemanweisung</dt><dd class="col-span-2"><pre class="max-h-64 overflow-auto rounded bg-slate-50 p-2 text-xs whitespace-pre-wrap">{{ agent.systemPrompt }}</pre></dd>
+                </dl>
+            </section>
+
+            <section class="card">
+                <div class="card-header"><h2>Versionen</h2></div>
+                <div class="overflow-x-auto">
+                    <table class="table">
+                        <thead><tr><th>Version</th><th>Freigegeben</th><th>Eingereicht / Freigabe</th><th>Notiz</th><th></th></tr></thead>
+                        <tbody>
+                        {% for v in versions %}
+                            <tr>
+                                <td>v{{ v.versionNumber }}{% if agent.activeVersion and agent.activeVersion.id == v.id %} <span class="badge badge-green">aktiv</span>{% endif %}</td>
+                                <td class="whitespace-nowrap">{{ v.createdAt|dt }}</td>
+                                <td>{{ v.submittedBy ? v.submittedBy.displayName : '–' }} / {{ v.approvedBy ? v.approvedBy.displayName : '–' }}</td>
+                                <td>{{ v.note|default('') }}</td>
+                                <td class="text-right">{% if canEdit %}{{ include('components/_post_button.html.twig', {action: path('app_agent_restore_version', {id: agent.id, versionId: v.id}), token: 'agent_restore_' ~ agent.id, label: 'In Entwurf übernehmen', class: 'btn btn-sm', confirm: 'Den aktuellen Entwurf mit dieser Version überschreiben?'}) }}{% endif %}</td>
+                            </tr>
+                        {% else %}
+                            <tr><td colspan="5" class="muted">Noch keine freigegebene Version.</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+
+        <div class="space-y-6">
+            <section class="card">
+                <div class="card-header"><h2>Lebenszyklus</h2></div>
+                <div class="card-body">
+                    {% if fourEyesBlocked %}
+                        <p class="flash flash-info">Vier-Augen-Prinzip: Da Sie diesen Stand bearbeitet oder eingereicht haben, muss eine andere berechtigte Person freigeben.</p>
+                    {% endif %}
+                    {% for t in transitions %}
+                        <form method="post" action="{{ path('app_agent_transition', {id: agent.id}) }}" class="mb-3">
+                            <input type="hidden" name="_token" value="{{ csrf_token('agent_transition_' ~ agent.id) }}">
+                            <input type="hidden" name="transition" value="{{ t.name }}">
+                            {% if t.name in ['approve', 'reject', 'submit', 'retire'] %}
+                                <input class="input mb-2" name="note" maxlength="1000" placeholder="Notiz (optional)" aria-label="Notiz zu {{ t.label }}">
+                            {% endif %}
+                            <button class="btn w-full {{ t.name == 'approve' ? 'btn-primary' : (t.name in ['reject', 'retire'] ? 'btn-danger' : '') }}" type="submit">{{ t.label }}</button>
+                        </form>
+                    {% else %}
+                        <p class="muted">Für Sie sind derzeit keine Schritte möglich.</p>
+                    {% endfor %}
+                </div>
+            </section>
+
+            <section class="card">
+                <div class="card-header"><h2>Meine Testgespräche</h2></div>
+                <div class="divide-y divide-slate-100">
+                    {% for c in testConversations %}
+                        <a class="block px-5 py-2 text-sm hover:bg-slate-50" href="{{ path('app_chat_show', {id: c.id}) }}">{{ c.title }}<span class="block text-xs text-slate-500">{{ c.updatedAt|dt }}</span></a>
+                    {% else %}
+                        <p class="muted px-5 py-3">Keine Testgespräche.</p>
+                    {% endfor %}
+                </div>
+            </section>
+
+            <section class="card">
+                <div class="card-header"><h2>Kommunikationsregeln</h2></div>
+                <div class="card-body text-sm">
+                    {% for r in rulesAsTarget %}
+                        <div class="mb-2">← {{ r.sourceAgent ? r.sourceAgent.name : 'Einheit ' ~ r.sourceUnit.path }} {% if not r.enabled %}<span class="badge badge-gray">inaktiv</span>{% endif %}{% if r.requiresApproval %}<span class="badge badge-yellow">Freigabe</span>{% endif %}</div>
+                    {% else %}
+                        <p class="muted">Kein anderer Agent darf diesen Agenten anfragen.</p>
+                    {% endfor %}
+                </div>
+            </section>
+        </div>
+    </div>
+{% endblock %}

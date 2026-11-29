@@ -1,0 +1,46 @@
+{% for message in messages %}
+    {% set role = message.role.value %}
+    {% if role == 'user' %}
+        <div class="mb-4 flex justify-end">
+            <div class="max-w-[85%] rounded-lg bg-brand-600 px-4 py-2.5 text-white">
+                <div class="prose-chat">{{ message.content }}</div>
+                <div class="mt-1 text-right text-[11px] text-brand-100">{{ message.createdAt|dt('H:i') }}</div>
+            </div>
+        </div>
+    {% elseif role == 'notice' %}
+        <div class="mb-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+            <div class="prose-chat">{{ message.content }}</div>
+        </div>
+    {% else %}
+        <div class="mb-4 flex">
+            <div class="max-w-[85%] rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5">
+                <div class="prose-chat text-slate-800">{{ message.content }}</div>
+                {% if message.toolActivity is not empty %}
+                    <details class="mt-2 text-xs text-slate-600">
+                        <summary class="cursor-pointer">Werkzeuge ({{ message.toolActivity|length }})</summary>
+                        <ul class="mt-1 list-disc pl-5">
+                            {% for t in message.toolActivity %}
+                                <li><span class="font-mono">{{ t.tool }}</span> – {{ t.status }}{% if t.summary %}: {{ t.summary }}{% endif %}</li>
+                            {% endfor %}
+                        </ul>
+                    </details>
+                {% endif %}
+                {% if message.sources is not empty %}
+                    <details class="mt-2 text-xs text-slate-600">
+                        <summary class="cursor-pointer">Quellen ({{ message.sources|length }})</summary>
+                        <ol class="mt-1 list-decimal space-y-1 pl-5">
+                            {% for s in message.sources %}
+                                <li>
+                                    <a href="{{ path('app_document_show', {id: s.documentId}) }}">{{ s.title }}</a>
+                                    <span class="text-slate-400">({{ s.knowledgeBase }})</span>
+                                    <div class="text-slate-500">{{ s.excerpt }}</div>
+                                </li>
+                            {% endfor %}
+                        </ol>
+                    </details>
+                {% endif %}
+                <div class="mt-1 text-[11px] text-slate-400">{{ message.createdAt|dt('H:i') }}{% if message.completionTokens %} · {{ (message.promptTokens + message.completionTokens)|tokens }} Tokens{% endif %}</div>
+            </div>
+        </div>
+    {% endif %}
+{% endfor %}

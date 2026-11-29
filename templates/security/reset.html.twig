@@ -1,0 +1,10 @@
+{% extends 'security/_layout.html.twig' %}
+{% block title %}Neues Passwort{% endblock %}
+{% block card %}
+    <h1 class="mb-2 text-xl">Neues Passwort festlegen</h1>
+    <p class="muted mb-4">Für {{ user.email }}</p>
+    {{ form_start(form) }}
+        {{ form_widget(form) }}
+        <button class="btn btn-primary w-full" type="submit">Passwort speichern</button>
+    {{ form_end(form) }}
+{% endblock %}

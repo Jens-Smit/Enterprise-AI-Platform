@@ -1,0 +1,5 @@
+{% extends 'base.html.twig' %}
+{% block title %}{{ role ? role.name : 'Neue Rolle' }}{% endblock %}
+{% block content %}
+    {{ include('components/_simple_form_page.html.twig', {title: role ? role.name : 'Neue Rolle', subtitle: role and role.system ? 'Systemrolle: Name, Geltungsbereich und Berechtigungen sind geschützt.' : null, back: {url: path('admin_role_index'), label: 'Rollen'}}) }}
+{% endblock %}

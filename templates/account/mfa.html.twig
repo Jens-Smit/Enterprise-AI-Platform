@@ -1,0 +1,48 @@
+{% extends 'base.html.twig' %}
+{% block title %}Zwei-Faktor-Anmeldung{% endblock %}
+{% block content %}
+    {{ include('components/_page_header.html.twig', {title: 'Zwei-Faktor-Anmeldung', back: {url: path('app_account'), label: 'Mein Konto'}}) }}
+    <div class="card max-w-2xl"><div class="card-body">
+        {% if user.mfaEnabled %}
+            <p class="mb-4"><span class="badge badge-green">Aktiv</span> Ihr Konto ist mit einer Authenticator-App geschützt.</p>
+            {% if mandatory %}
+                <p class="muted">Für Ihr Konto ist die Zwei-Faktor-Anmeldung verpflichtend. Bei Verlust Ihres Geräts kann eine Administration sie zurücksetzen.</p>
+            {% else %}
+                <form method="post" class="flex flex-wrap items-end gap-3">
+                    <input type="hidden" name="_token" value="{{ csrf_token('account_mfa') }}">
+                    <input type="hidden" name="action" value="disable">
+                    <div>
+                        <label class="label" for="code_disable">Aktueller Code</label>
+                        <input class="input w-40 font-mono" id="code_disable" name="code" inputmode="numeric" autocomplete="one-time-code" required>
+                    </div>
+                    <button class="btn btn-danger" type="submit">Deaktivieren</button>
+                </form>
+            {% endif %}
+        {% else %}
+            {% if mandatory %}
+                <div class="flash flash-info">Für Ihr Konto ist die Zwei-Faktor-Anmeldung verpflichtend. Bitte richten Sie sie jetzt ein.</div>
+            {% endif %}
+            <ol class="mb-4 list-decimal space-y-1 pl-5 text-sm">
+                <li>Installieren Sie eine Authenticator-App (z. B. FreeOTP, Aegis, Microsoft oder Google Authenticator).</li>
+                <li>Scannen Sie den QR-Code oder geben Sie den Schlüssel manuell ein.</li>
+                <li>Bestätigen Sie mit dem angezeigten 6-stelligen Code.</li>
+            </ol>
+            <div class="mb-4 flex flex-wrap items-center gap-6">
+                <div class="h-48 w-48 rounded border border-slate-200 bg-white p-2 [&>svg]:h-full [&>svg]:w-full">{{ qr|raw }}</div>
+                <div class="text-sm">
+                    <div class="text-slate-500">Schlüssel</div>
+                    <code class="font-mono break-all">{{ secret|split('')|batch(4)|map(b => b|join)|join(' ') }}</code>
+                </div>
+            </div>
+            <form method="post" class="flex flex-wrap items-end gap-3">
+                <input type="hidden" name="_token" value="{{ csrf_token('account_mfa') }}">
+                <input type="hidden" name="action" value="confirm">
+                <div>
+                    <label class="label" for="code_confirm">Code aus der App</label>
+                    <input class="input w-40 font-mono" id="code_confirm" name="code" inputmode="numeric" autocomplete="one-time-code" required autofocus>
+                </div>
+                <button class="btn btn-primary" type="submit">Aktivieren</button>
+            </form>
+        {% endif %}
+    </div></div>
+{% endblock %}
