@@ -1,0 +1,46 @@
+parameters:
+    app.storage_dir: '%env(resolve:APP_STORAGE_DIR)%'
+    app.upload_max_bytes: '%env(int:APP_UPLOAD_MAX_BYTES)%'
+    app.provider_allow_private_networks: '%env(bool:APP_PROVIDER_ALLOW_PRIVATE_NETWORKS)%'
+
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+        bind:
+            string $storageDir: '%app.storage_dir%'
+            int $uploadMaxBytes: '%app.upload_max_bytes%'
+            bool $allowPrivateNetworks: '%app.provider_allow_private_networks%'
+            string $encryptionKeys: '%env(APP_ENCRYPTION_KEYS)%'
+            string $appName: '%env(APP_NAME)%'
+
+    App\:
+        resource: '../src/'
+        exclude:
+            - '../src/DependencyInjection/'
+            - '../src/Entity/'
+            - '../src/Enum/'
+            - '../src/Kernel.php'
+
+    App\Tool\ToolRegistry:
+        arguments:
+            $tools: !tagged_iterator app.tool
+
+    Symfony\Component\HttpFoundation\Session\Storage\Handler\PdoSessionHandler:
+        arguments:
+            - '%env(DATABASE_URL)%'
+            - { db_table: 'sessions', db_id_col: 'sess_id', lock_mode: 1 }
+
+when@test:
+    services:
+        _defaults:
+            autowire: true
+            autoconfigure: true
+            public: true
+        App\Tests\Support\MockLlmHttpClient:
+            public: true
+        App\Ai\ProviderHttpClientFactory:
+            arguments:
+                $httpClient: '@App\Tests\Support\MockLlmHttpClient'
+                # The mock transport never touches the network; SSRF protection is unit tested separately.
+                $allowPrivateNetworks: true

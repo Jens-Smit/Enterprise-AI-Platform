@@ -1,0 +1,65 @@
+/*
+ * Source stylesheet. Build with:  npm run build:css
+ * The compiled result (assets/styles/app.css) is committed so that the PHP image
+ * needs no Node toolchain at runtime.
+ */
+@import "tailwindcss";
+
+@source "../../templates";
+@source "../../src/Form";
+@source "../controllers";
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --color-brand-50: #eef4ff;
+  --color-brand-100: #dbe6fe;
+  --color-brand-500: #3b6ef5;
+  --color-brand-600: #2852d9;
+  --color-brand-700: #1f41ad;
+  --color-ink: #0f172a;
+}
+
+@layer base {
+  html { @apply bg-slate-50 text-slate-800 antialiased; }
+  h1 { @apply text-2xl font-semibold tracking-tight text-ink; }
+  h2 { @apply text-lg font-semibold text-ink; }
+  h3 { @apply text-base font-semibold text-ink; }
+  a { @apply text-brand-600 hover:text-brand-700; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-brand-500; }
+}
+
+@layer components {
+  .btn { @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-primary { @apply border-brand-600 bg-brand-600 text-white hover:bg-brand-700 hover:text-white; }
+  .btn-danger { @apply border-red-600 bg-white text-red-700 hover:bg-red-50; }
+  .btn-sm { @apply px-2 py-1 text-xs; }
+  .btn-link { @apply border-transparent bg-transparent px-0 shadow-none text-brand-600 hover:bg-transparent hover:underline; }
+  .card { @apply rounded-lg border border-slate-200 bg-white shadow-sm; }
+  .card-body { @apply p-5; }
+  .card-header { @apply flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3; }
+  .input { @apply block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-100 focus:outline-none disabled:bg-slate-100 disabled:text-slate-500; }
+  .label { @apply mb-1 block text-sm font-medium text-slate-700; }
+  .help { @apply mt-1 text-xs text-slate-500; }
+  .form-error { @apply mt-1 text-xs font-medium text-red-600; }
+  .badge { @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset; }
+  .badge-gray { @apply bg-slate-50 text-slate-700 ring-slate-200; }
+  .badge-green { @apply bg-emerald-50 text-emerald-700 ring-emerald-200; }
+  .badge-yellow { @apply bg-amber-50 text-amber-800 ring-amber-200; }
+  .badge-red { @apply bg-red-50 text-red-700 ring-red-200; }
+  .badge-blue { @apply bg-brand-50 text-brand-700 ring-brand-100; }
+  .table { @apply min-w-full divide-y divide-slate-200 text-sm; }
+  .table th { @apply bg-slate-50 px-4 py-2 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase; }
+  .table td { @apply px-4 py-2.5 align-top; }
+  .table tbody tr { @apply border-t border-slate-100; }
+  .nav-link { @apply block rounded-md px-3 py-1.5 text-sm text-slate-300 hover:bg-white/10 hover:text-white; }
+  .nav-link-active { @apply bg-white/10 text-white; }
+  .nav-section { @apply mt-5 mb-1 px-3 text-[11px] font-semibold tracking-wider text-slate-500 uppercase; }
+  .flash { @apply mb-3 rounded-md border px-4 py-3 text-sm; }
+  .flash-success { @apply border-emerald-200 bg-emerald-50 text-emerald-800; }
+  .flash-error { @apply border-red-200 bg-red-50 text-red-800; }
+  .flash-info { @apply border-brand-100 bg-brand-50 text-brand-700; }
+  .prose-chat { @apply text-sm leading-relaxed whitespace-pre-wrap break-words; }
+  .muted { @apply text-sm text-slate-500; }
+  .choice-list { @apply grid gap-1.5 sm:grid-cols-2; }
+  .choice { @apply flex items-start gap-2 text-sm; }
+}

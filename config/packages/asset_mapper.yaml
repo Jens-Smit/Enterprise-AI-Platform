@@ -1,0 +1,15 @@
+framework:
+    asset_mapper:
+        paths:
+            - assets/
+        excluded_patterns:
+            - '*/assets/styles/app.tailwind.css'
+        missing_import_mode: strict
+        # No CDN polyfill: all supported browsers handle import maps natively and the
+        # strict CSP (script-src 'self') would block an external script anyway.
+        importmap_polyfill: false
+
+when@prod:
+    framework:
+        asset_mapper:
+            missing_import_mode: warn

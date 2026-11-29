@@ -1,0 +1,22 @@
+framework:
+    workflows:
+        agent_lifecycle:
+            type: state_machine
+            audit_trail:
+                enabled: false
+            marking_store:
+                type: method
+                property: status
+            supports:
+                - App\Entity\Agent
+            initial_marking: draft
+            places: [draft, testing, review, active, retired]
+            transitions:
+                start_testing: { from: draft, to: testing }
+                submit: { from: testing, to: review }
+                approve: { from: review, to: active }
+                reject: { from: review, to: draft }
+                edit: { from: [testing, review], to: draft }
+                revise: { from: active, to: draft }
+                retire: { from: [draft, testing, review, active], to: retired }
+                reactivate: { from: retired, to: draft }

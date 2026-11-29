@@ -1,0 +1,14 @@
+{
+  "name": "enterprise-ai-platform-assets",
+  "private": true,
+  "description": "Build tooling for the stylesheet only. Not needed at runtime.",
+  "license": "Apache-2.0",
+  "scripts": {
+    "build:css": "tailwindcss -i assets/styles/app.tailwind.css -o assets/styles/app.css --minify",
+    "watch:css": "tailwindcss -i assets/styles/app.tailwind.css -o assets/styles/app.css --watch"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.5",
+    "tailwindcss": "4.3.5"
+  }
+}

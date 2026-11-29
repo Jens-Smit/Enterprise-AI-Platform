@@ -1,0 +1,80 @@
+# Docker Compose setup: PostgreSQL 18 + pgvector, php-fpm app, nginx, background worker, scheduler.
+# Quick start: docker/init-env.sh && docker compose up -d --build  (see README.md)
+name: enterprise-ai-platform
+
+x-app: &app
+  build:
+    context: .
+    target: app
+  image: enterprise-ai-platform/app:latest
+  env_file: .env.docker
+  environment:
+    APP_ENV: prod
+    APP_DEBUG: "0"
+  volumes:
+    - storage:/app/var/storage
+  depends_on:
+    db:
+      condition: service_healthy
+  restart: unless-stopped
+
+services:
+  db:
+    image: pgvector/pgvector:pg18
+    environment:
+      POSTGRES_DB: app
+      POSTGRES_USER: app
+    env_file: .env.docker   # provides POSTGRES_PASSWORD
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d app"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  app:
+    <<: *app
+    command: ["app"]
+    healthcheck:
+      test: ["CMD-SHELL", "php -r 'exit(@fsockopen(\"127.0.0.1\", 9000) ? 0 : 1);'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  worker:
+    <<: *app
+    command: ["worker"]
+    depends_on:
+      app:
+        condition: service_healthy
+
+  scheduler:
+    <<: *app
+    command: ["scheduler"]
+    depends_on:
+      app:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      target: web
+    image: enterprise-ai-platform/web:latest
+    ports:
+      - "${HTTP_PORT:-8080}:8080"
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/health/live || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  db:
+  storage:

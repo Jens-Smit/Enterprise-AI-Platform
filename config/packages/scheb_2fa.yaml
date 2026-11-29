@@ -1,0 +1,15 @@
+scheb_two_factor:
+    # Token classes that trigger the second factor. form_login creates a UsernamePasswordToken;
+    # missing it here would silently skip 2FA (covered by SecurityTest::testLoginRequiresTotpWhenEnabled).
+    security_tokens:
+        - Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken
+        - Symfony\Component\Security\Http\Authenticator\Token\PostAuthenticationToken
+    totp:
+        enabled: true
+        server_name: '%env(APP_NAME)%'
+        issuer: '%env(APP_NAME)%'
+        leeway: 15
+        template: security/2fa_form.html.twig
+    # Prevents replay of a TOTP code within its validity window
+    code_reuse_cache: cache.app
+    code_reuse_cache_duration: 90

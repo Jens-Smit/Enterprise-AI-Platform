@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Tests & static analysis (PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.5', '8.4']
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_DB: app
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U app -d app"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://app:app@127.0.0.1:5432/app?serverVersion=18&charset=utf8
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo_pgsql, sodium, zip, intl, mbstring, dom, fileinfo
+          coverage: none
+          tools: composer:v2
+
+      - name: Composer cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ matrix.php }}-${{ hashFiles('composer.lock') }}
+
+      - run: composer validate --strict --no-check-publish
+      - run: composer install --prefer-dist --no-progress --no-interaction
+      - run: composer audit --no-interaction
+
+      - name: Symfony lints
+        run: |
+          php bin/console lint:container --env=dev
+          php bin/console lint:yaml config --parse-tags
+          php bin/console lint:twig templates
+          php bin/console doctrine:schema:validate --skip-sync --env=dev
+
+      - name: Coding standard
+        run: PHP_CS_FIXER_IGNORE_ENV=1 vendor/bin/php-cs-fixer fix --dry-run --diff
+
+      - name: PHPStan (level 8)
+        run: |
+          php bin/console cache:warmup --env=dev
+          vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+
+      - name: Tests (unit + functional against PostgreSQL/pgvector)
+        run: vendor/bin/phpunit
+
+      - name: Migrations are complete
+        run: |
+          php bin/console doctrine:migrations:migrate --no-interaction --env=dev
+          php bin/console doctrine:schema:validate --env=dev
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    needs: quality
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build app and web images
+        run: |
+          docker build --target app -t eap-app:ci .
+          docker build --target web -t eap-web:ci .
+      - name: Start stack and check health
+        run: |
+          docker/init-env.sh http://localhost:8080
+          docker compose up -d --wait --wait-timeout 180
+          curl -fsS http://localhost:8080/health/ready
+          curl -fsS -o /dev/null http://localhost:8080/login
+          docker compose run --rm app console app:audit:verify
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --no-color

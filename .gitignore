@@ -1,0 +1,11 @@
+/.env.local
+/.env.local.php
+/.env.*.local
+/.env.docker
+/var/
+/vendor/
+/node_modules/
+/public/assets/
+/.php-cs-fixer.cache
+/phpstan.neon
+/phpunit.xml
