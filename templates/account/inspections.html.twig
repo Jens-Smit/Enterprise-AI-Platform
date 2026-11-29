@@ -1,0 +1,17 @@
+{% extends 'base.html.twig' %}
+{% block title %}Einsichtnahmen{% endblock %}
+{% block content %}
+    {{ include('components/_page_header.html.twig', {title: 'Einsichtnahmen in Ihre Unterhaltungen', subtitle: 'Jede Einsicht durch Administratoren wird mit Begründung protokolliert.', back: {url: path('app_account'), label: 'Mein Konto'}}) }}
+    <div class="card overflow-x-auto">
+        <table class="table">
+            <thead><tr><th>Zeitpunkt</th><th>Durch</th><th>Begründung</th></tr></thead>
+            <tbody>
+            {% for e in entries %}
+                <tr><td class="whitespace-nowrap">{{ e.createdAt|dt }}</td><td>{{ e.actorLabel }}</td><td>{{ e.context.reason|default('–') }}</td></tr>
+            {% else %}
+                <tr><td colspan="3" class="muted">Es hat bisher keine Einsichtnahme stattgefunden.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% endblock %}

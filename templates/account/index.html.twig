@@ -1,0 +1,45 @@
+{% extends 'base.html.twig' %}
+{% block title %}Mein Konto{% endblock %}
+{% block content %}
+    <h1 class="mb-6">Mein Konto</h1>
+    <div class="grid gap-6 lg:grid-cols-2">
+        <section class="card">
+            <div class="card-header"><h2>Profil</h2></div>
+            <dl class="card-body grid grid-cols-3 gap-2 text-sm">
+                <dt class="text-slate-500">Name</dt><dd class="col-span-2">{{ user.displayName }}</dd>
+                <dt class="text-slate-500">E-Mail</dt><dd class="col-span-2">{{ user.email }}</dd>
+                {% if user.tenant %}
+                    <dt class="text-slate-500">Unternehmen</dt><dd class="col-span-2">{{ user.tenant.name }}</dd>
+                    <dt class="text-slate-500">Einheiten</dt><dd class="col-span-2">{{ user.orgUnits|map(u => u.path)|join(', ')|default('–') }}</dd>
+                    <dt class="text-slate-500">Rollen</dt><dd class="col-span-2">{{ user.tenantRoles|map(r => r.name)|join(', ')|default('–') }}</dd>
+                {% endif %}
+                <dt class="text-slate-500">Zwei-Faktor</dt>
+                <dd class="col-span-2">{% if user.mfaEnabled %}<span class="badge badge-green">aktiv</span>{% else %}<span class="badge badge-yellow">nicht eingerichtet</span>{% endif %} <a href="{{ path('app_account_mfa') }}" class="ml-2">verwalten</a></dd>
+            </dl>
+        </section>
+        <section class="card">
+            <div class="card-header"><h2>Passwort ändern</h2></div>
+            <div class="card-body">
+                {{ form_start(form) }}
+                    {{ form_widget(form) }}
+                    <button class="btn btn-primary" type="submit">Passwort ändern</button>
+                {{ form_end(form) }}
+            </div>
+        </section>
+        {% if user.tenant %}
+            <section class="card">
+                <div class="card-header"><h2>Datenschutz</h2></div>
+                <div class="card-body space-y-4 text-sm">
+                    <div>
+                        <p class="mb-2">Laden Sie alle zu Ihrer Person gespeicherten Daten (Profil, Unterhaltungen, Nutzungsdaten, eigene Freigabeanfragen) als JSON-Datei herunter.</p>
+                        {{ include('components/_post_button.html.twig', {action: path('app_account_export'), token: 'account_export', label: 'Datenexport herunterladen'}) }}
+                    </div>
+                    <div>
+                        <p class="mb-2">Sehen Sie, wann und mit welcher Begründung Administratoren Einsicht in Ihre Unterhaltungen genommen haben.</p>
+                        <a class="btn" href="{{ path('app_account_inspections') }}">Einsichtnahmen anzeigen</a>
+                    </div>
+                </div>
+            </section>
+        {% endif %}
+    </div>
+{% endblock %}
