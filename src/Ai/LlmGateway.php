@@ -82,10 +82,12 @@ class LlmGateway
                 $text = $result->asText();
                 $toolResult = $result->asToolCallResult();
                 $toolCalls = null !== $toolResult ? $toolResult->getContent() : [];
+                // Keep every part (thinking blocks with their provider signatures included):
+                // Message::ofAssistant() maps the full result back into the conversation
+                // history; dropping parts would corrupt multi-step tool-call reasoning.
+                // Thinking content never reaches ChatResponse::text (asText() is text only).
                 foreach ($result->getContent() as $part) {
-                    if ($part instanceof TextResult || $part instanceof ToolCallResult) {
-                        $parts[] = $part;
-                    }
+                    $parts[] = $part;
                 }
             } else {
                 throw new LlmException(\sprintf('Unerwarteter Antworttyp des Modells (%s).', get_debug_type($result)));
