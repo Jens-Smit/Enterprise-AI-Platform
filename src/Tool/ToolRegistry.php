@@ -15,7 +15,7 @@ final class ToolRegistry
     /**
      * @param iterable<ToolInterface> $tools
      */
-    public function __construct(iterable $tools)
+    public function __construct(iterable $tools, private readonly ArgumentValidator $validator)
     {
         foreach ($tools as $tool) {
             if (!preg_match('/^[a-z][a-z0-9_]{2,63}$/', $tool->getName())) {
@@ -24,6 +24,9 @@ final class ToolRegistry
             if (isset($this->tools[$tool->getName()])) {
                 throw new \LogicException(\sprintf('Duplicate tool "%s".', $tool->getName()));
             }
+            // Schemas are validated at registration (P1.3): unsupported JSON-schema
+            // constructs must fail loudly, never weaken the runtime validation silently.
+            $this->validator->assertSchema($tool->getParameters() ?? ['type' => 'object', 'properties' => [], 'additionalProperties' => false]);
             $this->tools[$tool->getName()] = $tool;
         }
         ksort($this->tools);
