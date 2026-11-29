@@ -163,3 +163,13 @@ Der Schutz prüft auch Weiterleitungen (Redirects), IPv4-mapped IPv6-Adressen un
 | Ollama-Provider: Verbindung verweigert | `APP_PROVIDER_ALLOW_PRIVATE_NETWORKS=1` setzen und Basis-URL aus Sicht des Containers angeben (`http://ollama:11434`, nicht `localhost`). |
 | MFA-Gerät verloren | `docker compose run --rm app console app:user:reset-mfa <email>` oder durch einen Unternehmensadministrator in der Benutzerverwaltung. |
 | Audit-Prüfung meldet Bruch | Es wurde direkt in der Datenbank manipuliert oder ein Backup unvollständig eingespielt. Den gemeldeten Eintrag untersuchen und nicht überschreiben. |
+## Betriebsnachweise vor Go-Live (1.0.1)
+
+| Nachweis | Vorgehen |
+|---|---|
+| Migrationen produktionsähnlich | `docker compose run --rm app console doctrine:migrations:migrate` gegen eine produktionsähnliche Datenbank (CI prüft Schema-Validität gegen PostgreSQL 18/pgvector). |
+| Backup & Restore | `docker compose exec db pg_dump -U app app > backup.sql`, Restore in eine frische DB, danach `app:audit:verify`. Vor Go-Live einmal praktisch nachweisen. |
+| Provider-/Mail-Konfiguration | Verbindungstest je Provider in *Administration → KI-Provider*; MAILER_DSN in Staging prüfen (Freigabe-E-Mail). |
+| Freigabe-Ausführung | Worker (`docker compose up -d worker messenger`) überwachen; hängende Freigabe-Jobs mit `app:approval:retry` neu anstoßen. |
+| Netzwerk-Egress | Standardmäßig blockiert `NoPrivateNetworkHttpClient` private/link-local Ziele; für lokale Modelle bewusst freigeben (siehe oben) und Egress des Containers auf die benötigten Provider-Endpunkte beschränken. |
+| Audit-WORM-Export | Täglicher CSV-Export gemäß `docs/security.md` (Abschnitt Audit-Protokoll). |

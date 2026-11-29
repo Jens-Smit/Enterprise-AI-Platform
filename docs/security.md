@@ -53,3 +53,20 @@ Bei der Entwicklung haben die funktionalen Tests und ein manueller End-to-End-Du
 - **Externe Provider** verarbeiten die gesendeten Inhalte nach ihren eigenen Bedingungen. Die Kennzeichnung `allowPersonalData` ersetzt keinen Auftragsverarbeitungsvertrag.
 - **Schlüssel in Umgebungsvariablen** sind für Prozesse mit gleichem Benutzer lesbar. Schützen Sie `.env.docker` (Dateirechte 600, durch `init-env.sh` gesetzt) und Backups davon.
 - **Modellantworten können falsch sein.** Die Oberfläche zeigt Quellen an, damit Benutzer Aussagen prüfen können.
+## Audit-Protokoll: Verfahren und Grenzen (1.0.1)
+
+**Hash-Verfahren:** Jeder Eintrag enthält SHA-256 über den kanonisch serialisierten Feldern des Eintrags
+sowie den Hash des Vorgängers (Kette je Mandant bzw. Plattform). Signierte Hashes kommen nicht zum
+Einsatz; es gibt keine externen Schlüssel — die Integrität beruht auf Kette, Datenbank-Triggern
+(UPDATE/DELETE/TRUNCATE werden abgewiesen), Advisory-Locks beim Schreiben und der täglichen Prüfung
+(`app:audit:verify`, Scheduler und CI-Smoke-Test).
+
+**Grenze:** Die Kette macht Manipulation *erkennbar*, verhindert sie aber nicht vollständig — ein
+privilegierter Datenbankadministrator kann die Kette neu aufbauen. Dagegen hilft nur ein Export in
+einen externen, unveränderlichen Speicher (WORM/S3 Object Lock), der hier als Betriebsaufgabe
+dokumentiert ist: *Administration → Audit-Log → CSV exportieren* (täglicher Export empfohlen) und
+Archivierung im WORM-Speicher.
+
+**Alarmerie:** `app:audit:verify` beendet mit Exit-Code 1 bei Integritätsverletzung; der Scheduler
+läuft täglich. Betreiber sollten den Exit-Code überwachen (Container-Neustart/Alerting) und bei
+Bruch den gemeldeten Eintrag untersuchen — niemals überschreiben.
