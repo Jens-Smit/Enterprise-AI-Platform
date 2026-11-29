@@ -106,4 +106,104 @@ final class AgentCommunicationTest extends FunctionalTestCase
         $this->ask($conversation, 'business');
         self::assertSame(AgentMessageStatus::Denied, $this->messages()[0]->getStatus());
     }
+
+    public function testTargetAgentInvisibleToUserIsDenied(): void
+    {
+        [$source, $target, $conversation] = $this->setUpAgents();
+        $this->fx->rule($source, $target, [DataCategory::Business]);
+        $secretUnit = $this->fx->unit('Fachabteilung');
+        $target->getVisibleUnits()->add($secretUnit);
+        $this->em()->flush();
+
+        $answer = $this->ask($conversation, 'business');
+        self::assertStringContainsString('nicht verwenden', $answer);
+        self::assertSame([], $this->messages(), 'no agent message must be persisted for an access-denied target');
+        $audit = $this->em()->getConnection()->fetchOne("SELECT context::text FROM audit_log WHERE action = 'agent_message.denied' AND tenant_id = ? ORDER BY id DESC LIMIT 1", [$this->fx->tenant->getId()->toRfc4122()]);
+        self::assertStringContainsString('not visible to user', (string) $audit);
+    }
+
+    private function askPendingApproval(\App\Entity\Agent $source, \App\Entity\Agent $target): ApprovalRequest
+    {
+        $this->fx->rule($source, $target, [DataCategory::Business], requiresApproval: true);
+        $conversation = $this->fx->service(ChatService::class)->start($this->fx->admin, $source, false);
+        $this->ask($conversation, 'business');
+
+        $approval = $this->em()->getRepository(ApprovalRequest::class)->findOneBy(['tenant' => $this->fx->tenant]);
+        self::assertNotNull($approval);
+
+        return $approval;
+    }
+
+    private function approveAndAssertFailed(ApprovalRequest $approval): void
+    {
+        $approver = $this->fx->user('Justiziar'.bin2hex(random_bytes(2)), $this->fx->root, ['Unternehmensadministrator']);
+        $this->fx->service(ApprovalService::class)->approve($approval, $approver, 'ok');
+
+        self::assertSame(\App\Enum\ApprovalStatus::Failed, $approval->getStatus());
+        self::assertNotSame(AgentMessageStatus::Delivered, $this->messages()[0]->getStatus());
+    }
+
+    public function testApprovedMessageFailsWhenTargetVisibilityWasRevoked(): void
+    {
+        [$source, $target] = $this->setUpAgents();
+        $approval = $this->askPendingApproval($source, $target);
+
+        $secretUnit = $this->fx->unit('Fachabteilung');
+        $target->getVisibleUnits()->add($secretUnit);
+        $this->em()->flush();
+
+        $this->approveAndAssertFailed($approval);
+        self::assertStringContainsString('nicht mehr verwenden', (string) $approval->getResultMessage());
+    }
+
+    public function testApprovedMessageFailsWhenProviderApprovalWasRevoked(): void
+    {
+        [$source, $target] = $this->setUpAgents();
+        $approval = $this->askPendingApproval($source, $target);
+
+        $provider = $target->getChatModel()?->getProvider();
+        self::assertNotNull($provider);
+        $provider->revokeApproval();
+        $this->em()->flush();
+
+        $this->approveAndAssertFailed($approval);
+    }
+
+    public function testApprovedMessageFailsWhenDataCategoryClearanceWasRevoked(): void
+    {
+        $sourceModel = $this->fx->provider(allowPersonalData: true)['chat'];
+        $targetModel = $this->fx->provider(allowPersonalData: true)['chat'];
+        $source = $this->fx->publish($this->fx->agent('Vertrieb', $sourceModel, ['ask_agent']));
+        $target = $this->fx->publish($this->fx->agent('Recht', $targetModel));
+        $this->fx->rule($source, $target, [DataCategory::Personal], requiresApproval: true);
+        $conversation = $this->fx->service(ChatService::class)->start($this->fx->admin, $source, false);
+        $this->ask($conversation, 'personal');
+        $approval = $this->em()->getRepository(ApprovalRequest::class)->findOneBy(['tenant' => $this->fx->tenant]);
+        self::assertNotNull($approval);
+
+        $provider = $target->getChatModel()?->getProvider();
+        self::assertNotNull($provider);
+        $provider->setAllowPersonalData(false);
+        $this->em()->flush();
+
+        $this->approveAndAssertFailed($approval);
+        self::assertStringContainsString('Datenkategorie', (string) $approval->getResultMessage());
+    }
+
+    public function testApprovedMessageFailsWhenRuleWasWithdrawn(): void
+    {
+        [$source, $target] = $this->setUpAgents();
+        $approval = $this->askPendingApproval($source, $target);
+
+        $rule = $this->em()->getRepository(\App\Entity\CommunicationRule::class)->findOneBy(['tenant' => $this->fx->tenant]);
+        self::assertNotNull($rule);
+        $rule->setValidUntil(new \DateTimeImmutable('-1 day'));
+        $this->em()->flush();
+
+        $approver = $this->fx->user('Justiziar'.bin2hex(random_bytes(2)), $this->fx->root, ['Unternehmensadministrator']);
+        $this->fx->service(ApprovalService::class)->approve($approval, $approver, 'ok');
+
+        self::assertSame(\App\Enum\ApprovalStatus::Failed, $approval->getStatus());
+        self::assertSame(AgentMessageStatus::Denied, $this->messages()[0]->getStatus());
+    }
 }
