@@ -1,7 +1,8 @@
 parameters:
     app.storage_dir: '%env(resolve:APP_STORAGE_DIR)%'
     app.upload_max_bytes: '%env(int:APP_UPLOAD_MAX_BYTES)%'
-    app.provider_allow_private_networks: '%env(bool:APP_PROVIDER_ALLOW_PRIVATE_NETWORKS)%'
+    # Secure default: missing, empty or invalid values resolve to "false" (SSRF protection stays on).
+    app.provider_allow_private_networks: '%env(default:false:bool:APP_PROVIDER_ALLOW_PRIVATE_NETWORKS)%'
 
 services:
     _defaults:

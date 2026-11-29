@@ -25,8 +25,9 @@ DATABASE_URL=postgresql://app:${db_password}@db:5432/app?serverVersion=18&charse
 LOCK_DSN=postgresql+advisory://app:${db_password}@db:5432/app
 MAILER_DSN=null://null
 MAILER_FROM=no-reply@example.com
-# Local models (Ollama in the same network) need this; set 0 if only cloud providers are used.
-APP_PROVIDER_ALLOW_PRIVATE_NETWORKS=1
+# SSRF protection is ON by default (0): providers cannot reach private/link-local networks.
+# Only set 1 for single-tenant deployments with local LLM endpoints (e.g. Ollama on the compose network).
+APP_PROVIDER_ALLOW_PRIVATE_NETWORKS=0
 TRUSTED_PROXIES=127.0.0.1,REMOTE_ADDR
 ENV
 echo "Created .env.docker (DEFAULT_URI=${1:-http://localhost:8080}). Configure MAILER_DSN before inviting users."

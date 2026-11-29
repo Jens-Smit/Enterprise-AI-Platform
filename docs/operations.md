@@ -135,7 +135,15 @@ volumes:
   ollama:
 ```
 
-Danach `docker compose exec ollama ollama pull llama3.1` sowie z. B. `nomic-embed-text` für Embeddings. In der Plattform einen Provider vom Typ *Ollama* mit Basis-URL `http://ollama:11434` anlegen und als „lokal“ kennzeichnen. Voraussetzung: `APP_PROVIDER_ALLOW_PRIVATE_NETWORKS=1` (Standard in `.env.docker`). Wer nur Cloud-Provider nutzt, setzt den Wert auf `0` und sperrt damit Anfragen in interne Netze (SSRF-Schutz).
+Danach `docker compose exec ollama ollama pull llama3.1` sowie z. B. `nomic-embed-text` für Embeddings. In der Plattform einen Provider vom Typ *Ollama* mit Basis-URL `http://ollama:11434` anlegen und als „lokal“ kennzeichnen.
+
+**SSRF-Schutz (Standard aktiv):** LLM-Endpunkte in privaten/loopback/link-local-Netzen — einschließlich Cloud-Metadaten-Adressen — sind standardmäßig blockiert (`APP_PROVIDER_ALLOW_PRIVATE_NETWORKS=0`, galt auch bei fehlendem oder ungültigem Wert). Die Freigabe interner Endpunkte (`=1`) ist eine bewusste, mandantenweite administrative Entscheidung:
+
+- nur für Single-Tenant- oder dedizierte Deployments freigeben, in denen jeder Agenten-/Provider-Administrator als vertrauenswürdig gilt (jeder Provider-Administrator kann sonst interne Dienste erreichen);
+- die Freigabe gilt für **alle** Provider des Mandanten, nicht für einzelne Endpunkte;
+- bevorzugt alternativ: Ollama an ein öffentlich routbares, dediziertes Interface binden und die Netzwerk-Egress des Containers auf genau diesen Endpunkt begrenzen — dann bleibt der globale Schutz aktiv.
+
+Der Schutz prüft auch Weiterleitungen (Redirects), IPv4-mapped IPv6-Adressen und verifiziert die Ziel-IP während der Übertragung (Schutz vor DNS-Rebinding innerhalb eines Requests).
 
 ## Skalierung
 
