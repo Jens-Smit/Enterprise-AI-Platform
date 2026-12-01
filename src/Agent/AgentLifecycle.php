@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Agent;
 
+use App\Ai\PlatformFactory;
 use App\Ai\ProviderPolicy;
 use App\Audit\AuditActor;
 use App\Audit\AuditLogger;
@@ -34,6 +35,7 @@ class AgentLifecycle
         private readonly EntityManagerInterface $em,
         private readonly AuditLogger $audit,
         private readonly ProviderPolicy $providerPolicy,
+        private readonly PlatformFactory $platforms,
     ) {
     }
 
@@ -70,6 +72,8 @@ class AgentLifecycle
             $problems[] = 'Der Provider des Modells ist nicht freigegeben (Provider-Freigabe fehlt).';
         } elseif (!$this->providerPolicy->coversUnit($model->getProvider(), $agent->getOrgUnit())) {
             $problems[] = 'Der Provider des Modells ist für die Organisationseinheit des Agenten nicht freigegeben.';
+        } elseif ([] !== $agent->getTools() && !$this->platforms->supportsToolCalling($model)) {
+            $problems[] = 'Das Modell unterstützt keine Werkzeug-Aufrufe, der Agent benötigt aber Werkzeuge. Bitte ein geeignetes Modell wählen oder die Fähigkeit administrativ bestätigen.';
         }
         if ('' === trim($agent->getSystemPrompt())) {
             $problems[] = 'Die Systemanweisung ist leer.';

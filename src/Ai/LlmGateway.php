@@ -50,6 +50,9 @@ class LlmGateway
     public function chat(LlmModel $model, MessageBag $messages, ?float $temperature = null, ?int $maxTokens = null, array $tools = []): ChatResponse
     {
         $this->assertUsable($model, ModelKind::Chat);
+        if ([] !== $tools && !$this->platforms->supportsToolCalling($model)) {
+            throw new LlmException(\sprintf('Das Modell "%s" unterstützt keine Werkzeug-Aufrufe. Bitte die Modellkonfiguration prüfen.', $model->getLabel()));
+        }
         $options = [];
         if (null !== $temperature) {
             $options['temperature'] = $temperature;
@@ -82,10 +85,12 @@ class LlmGateway
                 $text = $result->asText();
                 $toolResult = $result->asToolCallResult();
                 $toolCalls = null !== $toolResult ? $toolResult->getContent() : [];
+                // Keep every part (thinking blocks with their provider signatures included):
+                // Message::ofAssistant() maps the full result back into the conversation
+                // history; dropping parts would corrupt multi-step tool-call reasoning.
+                // Thinking content never reaches ChatResponse::text (asText() is text only).
                 foreach ($result->getContent() as $part) {
-                    if ($part instanceof TextResult || $part instanceof ToolCallResult) {
-                        $parts[] = $part;
-                    }
+                    $parts[] = $part;
                 }
             } else {
                 throw new LlmException(\sprintf('Unerwarteter Antworttyp des Modells (%s).', get_debug_type($result)));

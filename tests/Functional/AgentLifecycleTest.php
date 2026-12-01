@@ -101,4 +101,21 @@ final class AgentLifecycleTest extends FunctionalTestCase
         $this->expectException(\DomainException::class);
         $this->fx->service(AgentLifecycle::class)->apply($hrAgent, 'start_testing', $salesLead);
     }
+
+    public function testAgentWithToolsRequiresToolCallingModel(): void
+    {
+        $models = $this->fx->provider();
+        $model = $models['chat'];
+        $model->setSupportsToolCalling(null); // unknown to every bridge catalog
+        $this->em()->flush();
+
+        $agent = $this->fx->agent('Werkzeugagent', $model, ['ask_agent']);
+        $problems = $this->fx->service(AgentLifecycle::class)->validate($agent);
+        self::assertNotEmpty(array_filter($problems, static fn (string $p): bool => str_contains($p, 'Werkzeug-Aufrufe')));
+
+        // Administratively confirmed capability makes the configuration valid again.
+        $model->setSupportsToolCalling(true);
+        $this->em()->flush();
+        self::assertSame([], $this->fx->service(AgentLifecycle::class)->validate($agent));
+    }
 }

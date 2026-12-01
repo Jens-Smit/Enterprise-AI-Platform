@@ -135,7 +135,15 @@ volumes:
   ollama:
 ```
 
-Danach `docker compose exec ollama ollama pull llama3.1` sowie z. B. `nomic-embed-text` für Embeddings. In der Plattform einen Provider vom Typ *Ollama* mit Basis-URL `http://ollama:11434` anlegen und als „lokal“ kennzeichnen. Voraussetzung: `APP_PROVIDER_ALLOW_PRIVATE_NETWORKS=1` (Standard in `.env.docker`). Wer nur Cloud-Provider nutzt, setzt den Wert auf `0` und sperrt damit Anfragen in interne Netze (SSRF-Schutz).
+Danach `docker compose exec ollama ollama pull llama3.1` sowie z. B. `nomic-embed-text` für Embeddings. In der Plattform einen Provider vom Typ *Ollama* mit Basis-URL `http://ollama:11434` anlegen und als „lokal“ kennzeichnen.
+
+**SSRF-Schutz (Standard aktiv):** LLM-Endpunkte in privaten/loopback/link-local-Netzen — einschließlich Cloud-Metadaten-Adressen — sind standardmäßig blockiert (`APP_PROVIDER_ALLOW_PRIVATE_NETWORKS=0`, galt auch bei fehlendem oder ungültigem Wert). Die Freigabe interner Endpunkte (`=1`) ist eine bewusste, mandantenweite administrative Entscheidung:
+
+- nur für Single-Tenant- oder dedizierte Deployments freigeben, in denen jeder Agenten-/Provider-Administrator als vertrauenswürdig gilt (jeder Provider-Administrator kann sonst interne Dienste erreichen);
+- die Freigabe gilt für **alle** Provider des Mandanten, nicht für einzelne Endpunkte;
+- bevorzugt alternativ: Ollama an ein öffentlich routbares, dediziertes Interface binden und die Netzwerk-Egress des Containers auf genau diesen Endpunkt begrenzen — dann bleibt der globale Schutz aktiv.
+
+Der Schutz prüft auch Weiterleitungen (Redirects), IPv4-mapped IPv6-Adressen und verifiziert die Ziel-IP während der Übertragung (Schutz vor DNS-Rebinding innerhalb eines Requests).
 
 ## Skalierung
 
@@ -155,3 +163,13 @@ Danach `docker compose exec ollama ollama pull llama3.1` sowie z. B. `nomic-embe
 | Ollama-Provider: Verbindung verweigert | `APP_PROVIDER_ALLOW_PRIVATE_NETWORKS=1` setzen und Basis-URL aus Sicht des Containers angeben (`http://ollama:11434`, nicht `localhost`). |
 | MFA-Gerät verloren | `docker compose run --rm app console app:user:reset-mfa <email>` oder durch einen Unternehmensadministrator in der Benutzerverwaltung. |
 | Audit-Prüfung meldet Bruch | Es wurde direkt in der Datenbank manipuliert oder ein Backup unvollständig eingespielt. Den gemeldeten Eintrag untersuchen und nicht überschreiben. |
+## Betriebsnachweise vor Go-Live (1.0.1)
+
+| Nachweis | Vorgehen |
+|---|---|
+| Migrationen produktionsähnlich | `docker compose run --rm app console doctrine:migrations:migrate` gegen eine produktionsähnliche Datenbank (CI prüft Schema-Validität gegen PostgreSQL 18/pgvector). |
+| Backup & Restore | `docker compose exec db pg_dump -U app app > backup.sql`, Restore in eine frische DB, danach `app:audit:verify`. Vor Go-Live einmal praktisch nachweisen. |
+| Provider-/Mail-Konfiguration | Verbindungstest je Provider in *Administration → KI-Provider*; MAILER_DSN in Staging prüfen (Freigabe-E-Mail). |
+| Freigabe-Ausführung | Worker (`docker compose up -d worker messenger`) überwachen; hängende Freigabe-Jobs mit `app:approval:retry` neu anstoßen. |
+| Netzwerk-Egress | Standardmäßig blockiert `NoPrivateNetworkHttpClient` private/link-local Ziele; für lokale Modelle bewusst freigeben (siehe oben) und Egress des Containers auf die benötigten Provider-Endpunkte beschränken. |
+| Audit-WORM-Export | Täglicher CSV-Export gemäß `docs/security.md` (Abschnitt Audit-Protokoll). |

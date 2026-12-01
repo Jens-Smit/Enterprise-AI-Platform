@@ -30,6 +30,7 @@ final class ModelFormType extends AbstractType
             ->add('defaultTemperature', NumberType::class, ['label' => 'Standard-Temperatur', 'required' => false, 'scale' => 2])
             ->add('inputPricePerMillion', NumberType::class, ['label' => 'Preis Eingabe je 1 Mio. Tokens (für Kostenschätzung)', 'required' => false, 'scale' => 4])
             ->add('outputPricePerMillion', NumberType::class, ['label' => 'Preis Ausgabe je 1 Mio. Tokens', 'required' => false, 'scale' => 4])
+            ->add('supportsToolCalling', CheckboxType::class, ['label' => 'Unterstützt Werkzeug-Aufrufe (Tool Calling)', 'required' => false, 'help' => 'Nur aktivieren, wenn der Anbieter diese Fähigkeit für das Modell dokumentiert. Für dem Katalog unbekannte Modelle ist die Fähigkeit andernfalls deaktiviert.'])
             ->add('enabled', CheckboxType::class, ['label' => 'Aktiv', 'required' => false]);
     }
 

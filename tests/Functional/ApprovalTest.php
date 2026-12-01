@@ -92,4 +92,116 @@ final class ApprovalTest extends FunctionalTestCase
         $this->client->request('GET', '/approvals/'.$request->getId());
         self::assertContains($this->client->getResponse()->getStatusCode(), [403, 404]);
     }
+
+    public function testApproveCommitsDecisionBeforeAnyExternalAction(): void
+    {
+        $request = $this->requestEmail();
+        $service = $this->fx->service(ApprovalService::class);
+        $approver = $this->fx->user('Chefin', $this->fx->root, ['Unternehmensadministrator']);
+        $service->approve($request, $approver, 'ok');
+
+        self::assertSame(ApprovalStatus::Executed, $request->getStatus());
+        self::assertEmailCount(1);
+        $job = $request->getExecutionJob();
+        self::assertNotNull($job);
+        self::assertSame(\App\Enum\ApprovalJobStatus::Executed, $job->getStatus());
+        self::assertSame(1, $job->getAttempts());
+    }
+
+    public function testSecondDispatchOfSameApprovalDoesNotDuplicateTheAction(): void
+    {
+        $request = $this->requestEmail();
+        $service = $this->fx->service(ApprovalService::class);
+        $approver = $this->fx->user('Chefin', $this->fx->root, ['Unternehmensadministrator']);
+        $service->approve($request, $approver, 'ok');
+        self::assertEmailCount(1);
+
+        $executor = $this->fx->service(\App\Approval\ApprovalActionExecutor::class);
+        $executor->execute($request->getId()->toRfc4122());
+        $executor->execute($request->getId()->toRfc4122());
+
+        // a repeated dispatch must never send the e-mail twice
+        self::assertEmailCount(1);
+        $job = $request->getExecutionJob();
+        self::assertNotNull($job);
+        self::assertSame(\App\Enum\ApprovalJobStatus::Executed, $job->getStatus());
+    }
+
+    public function testStaleClaimFromCrashedWorkerDoesNotReRunTheAction(): void
+    {
+        $request = $this->requestEmail();
+        $service = $this->fx->service(ApprovalService::class);
+        $approver = $this->fx->user('Chefin', $this->fx->root, ['Unternehmensadministrator']);
+
+        // Simulate a worker that claimed the job, sent nothing and crashed.
+        $request->markApproved($approver, null);
+        $job = new \App\Entity\ApprovalExecutionJob($request);
+        $job->releaseForRetry();
+        $job->markFailed('x');
+        $job->releaseForRetry();
+        $this->em()->persist($job);
+        $this->em()->flush();
+        $this->em()->getConnection()->executeStatement(
+            'UPDATE approval_execution_job SET status = :processing, started_at = :stale, attempts = 1 WHERE id = :id',
+            ['processing' => \App\Enum\ApprovalJobStatus::Processing->value, 'stale' => new \DateTimeImmutable('-1 hour'), 'id' => $job->getId()->toBinary()],
+            ['processing' => 'string', 'stale' => 'datetime_immutable', 'id' => 'uuid'],
+        );
+        $this->em()->flush();
+
+        $executor = $this->fx->service(\App\Approval\ApprovalActionExecutor::class);
+        $executor->execute($request->getId()->toRfc4122());
+
+        // an unconfirmed crashed claim must not re-run the external action
+        self::assertEmailCount(0);
+        $this->em()->refresh($job);
+        self::assertSame(\App\Enum\ApprovalJobStatus::Failed, $job->getStatus());
+        self::assertStringContainsString('Absturz', (string) $job->getLastError());
+    }
+
+    public function testRevokedApprovalPreventsExecutionOfPendingJob(): void
+    {
+        $request = $this->requestEmail();
+        $service = $this->fx->service(ApprovalService::class);
+        $approver = $this->fx->user('Chefin', $this->fx->root, ['Unternehmensadministrator']);
+
+        // Decision committed, but the worker did not start yet.
+        $em = $this->em();
+        $request->markApproved($approver, null);
+        $job = new \App\Entity\ApprovalExecutionJob($request);
+        $em->persist($job);
+        $em->flush();
+        self::assertSame(\App\Enum\ApprovalJobStatus::Pending, $job->getStatus());
+
+        $service->cancel($request, $approver, 'Doch nicht.');
+
+        $executor = $this->fx->service(\App\Approval\ApprovalActionExecutor::class);
+        $executor->execute($request->getId()->toRfc4122());
+
+        // a revoked approval must never execute
+        self::assertEmailCount(0);
+        self::assertSame(ApprovalStatus::Cancelled, $request->getStatus());
+        $em->refresh($job);
+        self::assertSame(\App\Enum\ApprovalJobStatus::Failed, $job->getStatus());
+    }
+
+    public function testNonRetryableFailureMarksJobFailedWithoutRetry(): void
+    {
+        $request = $this->requestEmail();
+
+        // The recipient allow-list is revoked after the approval was created but before
+        // the job executes: a non-retryable, traceable failure – never a silent send.
+        $request->getTenant()->setAllowedEmailDomains(['andere-firma.test']);
+        $this->em()->flush();
+
+        $approver = $this->fx->user('Chefin', $this->fx->root, ['Unternehmensadministrator']);
+        $this->fx->service(ApprovalService::class)->approve($request, $approver, null);
+
+        self::assertEmailCount(0);
+        self::assertSame(ApprovalStatus::Failed, $request->getStatus());
+        $job = $request->getExecutionJob();
+        self::assertNotNull($job);
+        self::assertSame(\App\Enum\ApprovalJobStatus::Failed, $job->getStatus());
+        self::assertSame(1, $job->getAttempts(), 'a non-retryable failure must not be retried');
+        self::assertStringContainsString('nicht mehr freigegeben', (string) $request->getResultMessage());
+    }
 }

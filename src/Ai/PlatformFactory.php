@@ -94,6 +94,43 @@ class PlatformFactory
     }
 
     /**
+     * Whether the model may be offered tools (P1.2). The explicit administrative flag
+     * wins; models unknown to the bridge catalogs support tool calling only after an
+     * administrator confirmed it — never implicitly.
+     */
+    public function supportsToolCalling(LlmModel $model): bool
+    {
+        if (null !== $model->getSupportsToolCalling()) {
+            return $model->getSupportsToolCalling();
+        }
+        if (ModelKind::Chat !== $model->getKind()) {
+            return false;
+        }
+        $catalog = $this->catalog($model->getProvider()->getType()) ?? [];
+        foreach ($catalog as $name => $entry) {
+            if ($name === $model->getModelName() && \in_array(Capability::TOOL_CALLING, $entry['capabilities'], true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @return array<string, array{class: class-string, capabilities: list<Capability>}>|null
+     */
+    private function catalog(ProviderType $type): ?array
+    {
+        return match ($type) {
+            ProviderType::OpenAi => (new OpenAi\ModelCatalog())->getModels(),
+            ProviderType::Anthropic => (new Anthropic\ModelCatalog())->getModels(),
+            ProviderType::Gemini => (new Gemini\ModelCatalog())->getModels(),
+            ProviderType::Mistral => (new Mistral\ModelCatalog())->getModels(),
+            ProviderType::Ollama, ProviderType::OpenAiCompatible => null,
+        };
+    }
+
+    /**
      * Registers admin-configured model names that the bridge catalogs do not know (yet),
      * so new provider models can be used without a code change. Known models keep the
      * capabilities defined by the bridge.
@@ -113,9 +150,14 @@ class PlatformFactory
                 continue;
             }
             if (ModelKind::Chat === $model->getKind()) {
+                // Tool calling only with an explicit administrative confirmation (P1.2).
+                $capabilities = [Capability::INPUT_MESSAGES, Capability::INPUT_TEXT, Capability::OUTPUT_TEXT];
+                if (true === $model->getSupportsToolCalling()) {
+                    $capabilities[] = Capability::TOOL_CALLING;
+                }
                 $additional[$model->getModelName()] = [
                     'class' => $chatClass,
-                    'capabilities' => [Capability::INPUT_MESSAGES, Capability::INPUT_TEXT, Capability::OUTPUT_TEXT, Capability::TOOL_CALLING],
+                    'capabilities' => $capabilities,
                 ];
             } elseif (null !== $embeddingClass) {
                 $additional[$model->getModelName()] = [

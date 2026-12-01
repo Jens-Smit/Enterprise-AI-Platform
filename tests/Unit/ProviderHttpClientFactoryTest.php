@@ -20,6 +20,36 @@ final class ProviderHttpClientFactoryTest extends TestCase
         return new LlmProvider(new Tenant('Firma', 'firma'), 'P', ProviderType::OpenAiCompatible);
     }
 
+    public function testRedirectToPrivateNetworkIsBlocked(): void
+    {
+        $redirect = new MockResponse('', ['http_code' => 302, 'response_headers' => ['content-type' => 'text/plain', 'location' => 'http://169.254.169.254/latest/meta-data/']]);
+        $client = (new ProviderHttpClientFactory(new MockHttpClient($redirect), false))->create(self::provider());
+
+        $this->expectException(TransportException::class);
+        $client->request('GET', 'http://93.184.216.34/')->getContent();
+    }
+
+    public function testIpv6LoopbackAndPrivateRangesAreBlocked(): void
+    {
+        $client = (new ProviderHttpClientFactory(new MockHttpClient(new MockResponse('{}')), false))->create(self::provider());
+
+        foreach (['http://[::1]:8080/', 'http://[fe80::1]/', 'http://[fd00::1]/', 'http://[::ffff:127.0.0.1]/'] as $url) {
+            try {
+                $client->request('GET', $url)->getContent();
+                self::fail('Request to '.$url.' was not blocked.');
+            } catch (TransportException $e) {
+                self::assertStringContainsString('blocked', $e->getMessage());
+            }
+        }
+    }
+
+    public function testPublicNetworkTargetIsAllowedWithProtectionEnabled(): void
+    {
+        $client = (new ProviderHttpClientFactory(new MockHttpClient(new MockResponse('{"ok":true}')), false))->create(self::provider());
+
+        self::assertSame('{"ok":true}', $client->request('GET', 'http://93.184.216.34/v1/models')->getContent());
+    }
+
     public function testBlocksPrivateNetworkTargetsBySsrfDefault(): void
     {
         $client = (new ProviderHttpClientFactory(new MockHttpClient(new MockResponse('{}')), false))->create(self::provider());

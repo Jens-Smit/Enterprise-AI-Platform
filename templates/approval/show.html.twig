@@ -41,6 +41,12 @@
                         </div>
                     </form>
                 {% endif %}
+                {% if canDecide and approval.status.value in ['pending', 'approved'] %}
+                    <form method="post" action="{{ path('app_approval_cancel', {id: approval.id}) }}" class="mt-3">
+                        <input type="hidden" name="_token" value="{{ csrf_token('approval_' ~ approval.id) }}">
+                        <button class="btn btn-ghost" type="submit" onclick="return confirm('Anfrage wirklich zurückziehen? Eine Ausführung wird verhindert.')">Zurückziehen</button>
+                    </form>
+                {% endif %}
             </div>
         </section>
     </div>

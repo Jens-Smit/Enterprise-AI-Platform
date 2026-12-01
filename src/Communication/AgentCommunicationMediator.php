@@ -25,6 +25,7 @@ use App\Enum\ToolExecutionStatus;
 use App\Repository\AgentMessageRepository;
 use App\Repository\AgentRepository;
 use App\Repository\CommunicationRuleRepository;
+use App\Security\AgentAccessPolicy;
 use App\Service\BudgetExceededException;
 use App\Service\BudgetGuard;
 use App\Service\UsageRecorder;
@@ -56,6 +57,7 @@ class AgentCommunicationMediator
         private readonly EntityManagerInterface $em,
         private readonly ClockInterface $clock,
         private readonly ProviderPolicy $providerPolicy,
+        private readonly AgentAccessPolicy $accessPolicy,
     ) {
     }
 
@@ -73,6 +75,14 @@ class AgentCommunicationMediator
             $this->audit->log('agent_message.denied', AuditOutcome::Denied, 'agent', null, ['target' => mb_substr($targetSlug, 0, 80), 'reason' => 'unknown or unpublished target'], $tenant, $actor);
 
             return ToolResult::denied('Zielagent nicht gefunden oder nicht freigegeben.');
+        }
+
+        // Same permission as a direct conversation with the target agent: publication and
+        // communication rules alone do not grant access (P0.2).
+        if (!$this->accessPolicy->canUse($context->user, $target)) {
+            $this->audit->log('agent_message.denied', AuditOutcome::Denied, 'agent', null, ['target' => $target->getId()->toRfc4122(), 'reason' => 'target agent not visible to user'], $tenant, $actor);
+
+            return ToolResult::denied(\sprintf('Sie dürfen den Agenten "%s" nicht verwenden.', $target->getName()));
         }
 
         $dataFlowProblem = $this->dataFlowProblem($context, $target, $category);
@@ -174,7 +184,18 @@ class AgentCommunicationMediator
         $question = $message->getRequestText() ?? throw new \DomainException('Anfrageinhalt nicht mehr vorhanden.');
 
         $this->budget->assertWithinBudget($user, $target);
+
+        // Re-validate every permission at execution time (P0.2/P0.3): an approval must never
+        // outlive a revoked agent visibility, provider release or data category clearance.
+        if (!$this->accessPolicy->canUse($user, $target)) {
+            throw new \DomainException('Der anfragende Benutzer darf den Zielagenten nicht mehr verwenden.');
+        }
         $runtime = $this->resolver->forPublished($target);
+        $this->providerPolicy->assertUsableFor($runtime->model, $user->getPrimaryOrgUnit());
+        if (!$this->providerPolicy->allowsCategory($runtime->model->getProvider(), $message->getCategory())) {
+            throw new \DomainException(\sprintf('Die Datenkategorie "%s" darf nicht mehr über den Provider "%s" verarbeitet werden.', $message->getCategory()->label(), $runtime->model->getProvider()->getName()));
+        }
+
         $result = $this->runner->run($runtime, $user, [], $question, null, AgentRunner::MAX_DEPTH, false);
         $this->usage->record($target->getTenant(), $user, $target, $runtime->model, 'agent_call', $result->promptTokens, $result->completionTokens);
 

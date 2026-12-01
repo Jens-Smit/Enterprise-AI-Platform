@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Agent;
 
+use App\Ai\LlmException;
 use App\Ai\LlmGateway;
 use App\Entity\Conversation;
 use App\Entity\User;
@@ -12,9 +13,12 @@ use App\Knowledge\Retriever;
 use App\Tool\ToolContext;
 use App\Tool\ToolExecutor;
 use App\Tool\ToolRegistry;
+use Psr\Log\LoggerInterface;
 use Symfony\AI\Platform\Message\Message;
 use Symfony\AI\Platform\Message\MessageBag;
 use Symfony\AI\Platform\Message\MessageInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\Uid\Uuid;
 
 /**
  * Executes one agent turn: permission-filtered retrieval, prompt assembly with
@@ -23,6 +27,9 @@ use Symfony\AI\Platform\Message\MessageInterface;
 class AgentRunner
 {
     public const MAX_DEPTH = 1;
+
+    /** Hard cap on tool executions per run, independent of the model's iteration limit. */
+    public const MAX_TOOL_CALLS_PER_RUN = 25;
 
     private const GUARDRAILS = <<<'TXT'
         ## Verbindliche Regeln der Plattform
@@ -38,6 +45,8 @@ class AgentRunner
         private readonly Retriever $retriever,
         private readonly ToolRegistry $tools,
         private readonly ToolExecutor $executor,
+        #[Autowire(service: 'monolog.logger.ai')]
+        private readonly LoggerInterface $logger,
     ) {
     }
 
@@ -62,6 +71,9 @@ class AgentRunner
         $completion = 0;
         $activity = [];
         $iterations = 0;
+        $toolCalls = 0;
+        $executionId = Uuid::v7()->toRfc4122();
+        $startedAt = hrtime(true);
         while (true) {
             $useTools = [] !== $definitions && $iterations < $agent->maxToolIterations;
             $response = $this->gateway->chat($agent->model, $messages, $agent->temperature ?? $agent->model->getDefaultTemperature(), $agent->maxOutputTokens ?? $agent->model->getMaxOutputTokens(), $useTools ? $definitions : []);
@@ -73,11 +85,20 @@ class AgentRunner
                 if ('' === $text) {
                     $text = 'Das Modell hat keine Antwort geliefert.';
                 }
+                $durationMs = (int) ((hrtime(true) - $startedAt) / 1_000_000);
+                $this->logger->info('Agent run finished.', $this->runContext($executionId, $agent, $user, $durationMs, $prompt, $completion, $toolCalls, $iterations));
 
-                return new RunResult($text, $this->dedupeSources($sources), $activity, $prompt, $completion);
+                return new RunResult($text, $this->dedupeSources($sources), $activity, $prompt, $completion, $executionId, $durationMs);
             }
 
             ++$iterations;
+            $toolCalls += \count($response->toolCalls);
+            if ($toolCalls > self::MAX_TOOL_CALLS_PER_RUN) {
+                $durationMs = (int) ((hrtime(true) - $startedAt) / 1_000_000);
+                $this->logger->error('Agent run aborted: tool call limit exceeded.', $this->runContext($executionId, $agent, $user, $durationMs, $prompt, $completion, $toolCalls, $iterations));
+
+                throw new LlmException(\sprintf('Der Agentenlauf wurde abgebrochen: mehr als %d Werkzeug-Aufrufe in einer Antwort.', self::MAX_TOOL_CALLS_PER_RUN), false);
+            }
             $messages->add(Message::ofAssistant(...$response->rawParts));
             foreach ($response->toolCalls as $call) {
                 $result = $this->executor->execute($context, $call);
@@ -88,6 +109,28 @@ class AgentRunner
                 $messages->add(Message::ofToolCall($call, $result->content));
             }
         }
+    }
+
+    /**
+     * Structured run metrics for the log. Never includes prompt or answer content, only
+     * identifiers and counters (P2.1).
+     *
+     * @return array<string, mixed>
+     */
+    private function runContext(string $executionId, RuntimeAgent $agent, User $user, int $durationMs, int $promptTokens, int $completionTokens, int $toolCalls, int $iterations): array
+    {
+        return [
+            'execution_id' => $executionId,
+            'agent' => $agent->agent->getId()->toRfc4122(),
+            'user' => $user->getId()->toRfc4122(),
+            'tenant' => $agent->agent->getTenant()->getId()->toRfc4122(),
+            'model' => $agent->model->getId()->toRfc4122(),
+            'duration_ms' => $durationMs,
+            'prompt_tokens' => $promptTokens,
+            'completion_tokens' => $completionTokens,
+            'tool_calls' => $toolCalls,
+            'iterations' => $iterations,
+        ];
     }
 
     /**
