@@ -14,6 +14,17 @@ parameters:
     app.otel_empty: ''
     app.otel_metrics_url: '%env(default:app.otel_empty:OTEL_METRICS_URL)%'
     app.otel_metrics_token: '%env(default:app.otel_empty:OTEL_METRICS_TOKEN)%'
+    app.oidc_empty: ''
+    app.oidc_enabled: '%env(default:app.oidc_disabled:OIDC_ENABLED)%'
+    app.oidc_disabled: false
+    app.oidc_client_id: '%env(default:app.oidc_empty:OIDC_CLIENT_ID)%'
+    app.oidc_client_secret: '%env(default:app.oidc_empty:OIDC_CLIENT_SECRET)%'
+    app.oidc_discovery_url: '%env(default:app.oidc_empty:OIDC_DISCOVERY_URL)%'
+    app.oidc_scopes: '%env(default:app.oidc_scopes_default:OIDC_SCOPES)%'
+    app.oidc_scopes_default: 'openid profile email'
+    app.oidc_provision_tenant: '%env(default:app.oidc_empty:OIDC_PROVISION_TENANT)%'
+    app.oidc_provision_role: '%env(default:app.oidc_provision_role_default:OIDC_PROVISION_ROLE)%'
+    app.oidc_provision_role_default: 'Mitarbeiter'
     app.upload_max_bytes: '%env(int:APP_UPLOAD_MAX_BYTES)%'
     app.ocr_enabled: '%env(default:app.ocr_enabled_default:APP_OCR_ENABLED)%'
     app.ocr_enabled_default: true
@@ -68,6 +79,11 @@ services:
     App\Knowledge\DocumentStorageInterface:
         factory: ['@App\Knowledge\StorageSelector', 'select']
 
+    App\Security\Oidc\OidcClient:
+        arguments:
+            $httpClient: '@http_client'
+            $cache: '@cache.app'
+
     App\Metrics\MetricsOtlpExporter:
         arguments:
             $endpoint: '%app.otel_metrics_url%'
@@ -86,6 +102,8 @@ when@test:
             public: true
         App\Tests\Support\MockLlmHttpClient:
             public: true
+        App\Tests\Support\MockOidpHttpClient:
+            public: true
         App\Knowledge\StorageSelector:
             public: true
             arguments:
@@ -93,6 +111,10 @@ when@test:
         App\Knowledge\DocumentStorageInterface:
             public: true
             factory: ['@App\Knowledge\StorageSelector', 'select']
+        App\Security\Oidc\OidcClient:
+            arguments:
+                $httpClient: '@App\Tests\Support\MockOidpHttpClient'
+                $cache: '@cache.app'
         App\Ai\ProviderHttpClientFactory:
             arguments:
                 $httpClient: '@App\Tests\Support\MockLlmHttpClient'

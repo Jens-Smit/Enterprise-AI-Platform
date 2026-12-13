@@ -13,6 +13,7 @@ use App\Form\NewPasswordType;
 use App\Repository\UserRepository;
 use App\Repository\UserTokenRepository;
 use App\Service\AccountMailer;
+use App\Security\Oidc\OidcClient;
 use App\Service\UserTokenService;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
@@ -22,6 +23,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Http\Authentication\AuthenticationUtils;
 
 final class SecurityController extends AbstractAppController
@@ -32,6 +34,7 @@ final class SecurityController extends AbstractAppController
         private readonly UserPasswordHasherInterface $hasher,
         private readonly EntityManagerInterface $em,
         private readonly AuditLogger $audit,
+        private readonly OidcClient $oidc,
     ) {
     }
 
@@ -45,7 +48,35 @@ final class SecurityController extends AbstractAppController
         return $this->render('security/login.html.twig', [
             'last_username' => $authenticationUtils->getLastUsername(),
             'error' => $authenticationUtils->getLastAuthenticationError(),
+            'oidcEnabled' => $this->oidc->isEnabled(),
         ]);
+    }
+
+    /**
+     * Starts the OIDC authorization code flow (PKCE): state, nonce and code verifier
+     * are stored in the session and consumed by the OidcAuthenticator callback.
+     */
+    #[Route('/login/oidc', name: 'app_oidc_login', methods: ['GET'])]
+    public function oidcLogin(Request $request): Response
+    {
+        if (!$this->oidc->isEnabled()) {
+            throw $this->createNotFoundException();
+        }
+        $redirectUri = $this->generateUrl('app_oidc_check', [], UrlGeneratorInterface::ABSOLUTE_URL);
+        $authorization = $this->oidc->buildAuthorizationRequest($redirectUri);
+        $request->getSession()->set('oidc_flow', [
+            'state' => $authorization['state'],
+            'nonce' => $authorization['nonce'],
+            'verifier' => $authorization['codeVerifier'],
+        ]);
+
+        return $this->redirect($authorization['location']);
+    }
+
+    #[Route('/login/oidc/check', name: 'app_oidc_check', methods: ['GET'])]
+    public function oidcCheck(): never
+    {
+        throw new \LogicException('Handled by the OidcAuthenticator.');
     }
 
     #[Route('/logout', name: 'app_logout', methods: ['GET', 'POST'])]

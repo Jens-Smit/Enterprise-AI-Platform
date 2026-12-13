@@ -22,6 +22,7 @@ security:
             lazy: true
             provider: app_user_provider
             user_checker: App\Security\UserChecker
+            custom_authenticator: App\Security\Oidc\OidcAuthenticator
             form_login:
                 login_path: app_login
                 check_path: app_login
@@ -44,7 +45,7 @@ security:
                 default_target_path: app_dashboard
 
     access_control:
-        - { path: ^/login$, roles: PUBLIC_ACCESS }
+        - { path: ^/login, roles: PUBLIC_ACCESS }
         - { path: ^/password/, roles: PUBLIC_ACCESS }
         - { path: ^/logout, roles: PUBLIC_ACCESS }
         - { path: ^/2fa, roles: IS_AUTHENTICATED_2FA_IN_PROGRESS }
