@@ -25,11 +25,11 @@ Selbst gehostete, mandantenfähige KI-Plattform für Unternehmen: Agenten mit Fr
 | Mandanten | Unternehmen sind vollständig getrennt (Doctrine-SQL-Filter + mandantengebundene Repository-Abfragen; fremde IDs liefern 404). Plattform-Administratoren verwalten Mandanten, sehen aber keine Mandantendaten. |
 | Organisation | Hierarchische Einheiten (Bereich, Abteilung, Team …), Benutzer mit primärer Einheit und weiteren Mitgliedschaften. |
 | Rechte | Rollen mit fein granularen Berechtigungen und Geltungsbereich (gesamtes Unternehmen oder eigene Einheiten inkl. Untereinheiten). Sechs Standardrollen werden pro Mandant angelegt. Niemand kann sich selbst mehr Rechte geben, als er besitzt. |
-| Anmeldung | Passwort (Argon2id/bcrypt über Symfony), TOTP-Zwei-Faktor (Pflicht für Administratoren, optional für alle), Einladungen und Passwort-Reset per E-Mail mit Einmal-Token, Login-Drosselung, Sitzungen in der Datenbank. |
+| Anmeldung | Passwort (Argon2id/bcrypt über Symfony), TOTP-Zwei-Faktor (Pflicht für Administratoren, optional für alle), Einladungen und Passwort-Reset per E-Mail mit Einmal-Token, Login-Drosselung, Sitzungen in der Datenbank. Optional Single Sign-On über OIDC (Authorization Code Flow mit PKCE, RS256-verifizierte ID-Token, automatische Benutzer-Anlage konfigurierbar). |
 | Provider | Provider und Modelle pro Mandant, API-Schlüssel mit libsodium verschlüsselt (Schlüsselring mit Rotation), Datenfluss-Angaben (Datenregion, Vertragsnotizen, Freigabe für personenbezogene/vertrauliche Daten ja/nein – technisch durchgesetzt), Freigabe und Einschränkung auf Einheiten, Verbindungstest, SSRF-Schutz für Endpunkte. |
 | Agenten | Formularbasierter Agent-Builder (Systemprompt, Modell, Temperatur, Wissensdatenbanken, Werkzeuge, Token-Limit, Sichtbarkeit nach Einheiten), Lebenszyklus *Entwurf → Test → Prüfung → Aktiv → Archiviert*, Vier-Augen-Freigabe, unveränderliche Versionen mit Wiederherstellung, Testchat im Entwurf. |
-| Chats | Private Unterhaltungen pro Benutzer mit Quellenangaben, Werkzeug-Protokoll, Token-Erfassung, Ratenbegrenzung. Einsicht durch Administratoren nur mit Berechtigung, Begründung und Audit-Eintrag; Betroffene sehen jede Einsicht in ihrem Konto. |
-| Wissen | Wissensdatenbanken pro Einheit mit Einstufung der Inhalte (allgemein, technisch, geschäftlich, personenbezogen, vertraulich). Personenbezogene/vertrauliche Inhalte gehen nur an Provider mit entsprechender Freigabe; das wird bei Veröffentlichung, Indizierung und jeder Anfrage geprüft. Dazu Upload von PDF, DOCX, ODT, TXT, Markdown, CSV, HTML; asynchrone Indizierung (Text-Extraktion, Chunking, Embeddings); hybride Suche (pgvector-Kosinus + PostgreSQL-Volltext, Reciprocal Rank Fusion). Dokumentrechte (Einschränkung auf Einheiten/Benutzer) werden **in der SQL-Abfrage** der Suche durchgesetzt. |
+| Chats | Private Unterhaltungen pro Benutzer mit Quellenangaben, Werkzeug-Protokoll, Token-Erfassung, Ratenbegrenzung; Antworten werden live per Server-Sent-Events mitgestreamt. Einsicht durch Administratoren nur mit Berechtigung, Begründung und Audit-Eintrag; Betroffene sehen jede Einsicht in ihrem Konto. |
+| Wissen | Wissensdatenbanken pro Einheit mit Einstufung der Inhalte (allgemein, technisch, geschäftlich, personenbezogen, vertraulich). Personenbezogene/vertrauliche Inhalte gehen nur an Provider mit entsprechender Freigabe; das wird bei Veröffentlichung, Indizierung und jeder Anfrage geprüft. Dazu Upload von PDF, DOCX, ODT, TXT, Markdown, CSV, HTML; asynchrone Indizierung (Text-Extraktion, Chunking, Embeddings; OCR-Fallback für gescannte PDFs über tesseract); hybride Suche (pgvector-Kosinus + PostgreSQL-Volltext, Reciprocal Rank Fusion; optionaler HNSW-Index pro Embedding-Dimension). Dokumentrechte (Einschränkung auf Einheiten/Benutzer) werden **in der SQL-Abfrage** der Suche durchgesetzt. Beim Indizieren läuft eine automatische Vorabprüfung auf personenbezogene Daten (E-Mail, IBAN, Kreditkarten, Telefon, SVNR, Steuernummer, IP) — nur Zähler je Kategorie, nie die Werte; sichtbar als Hinweis am Dokument, die menschliche Einstufung bleibt maßgeblich. |
 | Wissensvorschläge | Agenten und Benutzer können Wissen vorschlagen; Aufnahme erst nach menschlicher Prüfung (Human in the Loop). |
 | Werkzeuge | `knowledge_search`, `current_datetime`, `propose_knowledge`, `send_email` (nur an erlaubte Domains, immer mit Freigabe), `ask_agent` (Agent-zu-Agent). Argumente werden gegen JSON-Schema geprüft; es wird kein Code ausgeführt. |
 | Agent-zu-Agent | Nur über einen Vermittler mit expliziten Kommunikationsregeln (Quelle, Ziel, erlaubte Datenkategorien, Zweck, optional Freigabe), maximale Tiefe 1, vollständige Protokollierung. |
@@ -37,7 +37,7 @@ Selbst gehostete, mandantenfähige KI-Plattform für Unternehmen: Agenten mit Fr
 | Audit | Append-only-Protokoll mit Hash-Kette (SHA-256) und Datenbank-Triggern gegen UPDATE/DELETE; Prüfung per Oberfläche, Konsole und täglich im Scheduler; CSV-Export. |
 | Nutzung und Budgets | Token-Verbrauch pro Modell, Agent und Einheit (aggregiert, keine Inhalte); optionale monatliche Token-Budgets für Unternehmen, Einheiten (inkl. Untereinheiten) und Agenten. |
 | Datenschutz | Konfigurierbare Aufbewahrungsfrist für Chats, Datenexport für Benutzer (JSON), Löschung eigener Unterhaltungen. |
-| Betrieb | Docker Compose (PostgreSQL + pgvector, PHP-FPM, Nginx, Worker, Scheduler), Health-Endpunkte, strikte Content-Security-Policy mit Nonces, GitHub-Actions-CI. |
+| Betrieb | Docker Compose (PostgreSQL + pgvector, PHP-FPM, Nginx, Worker, Scheduler), Health-Endpunkte, strikte Content-Security-Policy mit Nonces, GitHub-Actions-CI. Dateiablage wahlweise lokales Volume oder S3-kompatibler Objektspeicher (AWS S3, MinIO, Ceph; AWS SigV4, kein SDK). Prometheus-Scrape `/metrics` (Bearer-Token) und optionaler OTLP-Export. |
 
 ## Schnellstart mit Docker
 
@@ -137,8 +137,12 @@ Alle Einstellungen kommen aus Umgebungsvariablen (`.env` dokumentiert die Standa
 | `MAILER_DSN`, `MAILER_FROM` | E-Mail-Versand (Symfony Mailer). |
 | `DEFAULT_URI` | Öffentliche Basis-URL für Links in E-Mails. |
 | `TRUSTED_PROXIES` | IPs/Netze, deren `X-Forwarded-For`/`-Proto` Symfony glaubt. Docker: `REMOTE_ADDR` (= das mitgelieferte Nginx, das die Werte selbst setzt). Ohne Docker: Adresse Ihres Reverse Proxys. |
-| `APP_STORAGE_DIR` | Ablage der hochgeladenen Originaldokumente. |
+| `APP_STORAGE_DIR` | Ablage der hochgeladenen Originaldokumente (Treiber `local`). |
+| `APP_STORAGE_DRIVER`, `S3_*` | `local` (Standard) oder `s3`: Objektspeicher statt Volume; benötigt `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`. |
 | `APP_UPLOAD_MAX_BYTES` | Maximale Dateigröße pro Upload (Standard 20 MB). |
+| `METRICS_TOKEN`, `OTEL_METRICS_URL`, `OTEL_METRICS_TOKEN` | Prometheus-Scrape `/metrics` (Token nötig, sonst 404) und optionaler OTLP-Export (`app:metrics:push`). |
+| `OIDC_ENABLED`, `OIDC_*` | Single Sign-On über OIDC: Client-ID/Secret, Discovery-URL, Scopes, Provisionierungs-Mandant/-Rolle für neue Konten (siehe [Betrieb](docs/operations.md#single-sign-on-oidc)). |
+| `APP_OCR_ENABLED`, `OCR_LANGUAGE`, `OCR_MAX_PAGES`, `OCR_DPI` | OCR für gescannte PDFs (tesseract/pdftoppm im Image enthalten). |
 | `APP_PROVIDER_ALLOW_PRIVATE_NETWORKS` | `1` erlaubt Provider-Endpunkte in privaten Netzen (Ollama/vLLM im LAN), `0` blockiert sie (empfohlen bei reinen Cloud-Providern). |
 | `RUN_MIGRATIONS` | Docker: `1` (Standard) führt Migrationen beim Start des `app`-Containers aus, `0` deaktiviert das. |
 | `MAINTENANCE_INTERVAL_SECONDS` | Docker: Intervall des Schedulers (Standard 86400). |
@@ -165,16 +169,13 @@ In Docker: `docker compose run --rm app console <befehl>`.
 
 Ehrlich und vollständig – diese Punkte sind **nicht** enthalten oder haben Einschränkungen:
 
-- **Kein SSO** (OIDC/SAML). Anmeldung nur lokal mit Passwort + TOTP.
-- **Kein externer Secret-Manager** (Vault, KMS). Schlüssel kommen aus Umgebungsvariablen.
-- **Dateiablage nur lokal/Volume**, kein S3-Adapter.
-- **Kein OpenTelemetry/Prometheus-Export.** Logs gehen nach stderr (Docker), Health-Endpunkte sind vorhanden.
-- **Agent-Builder ist formularbasiert**, kein Drag-and-drop-Canvas.
+- **Kein SAML.** SSO wird über OIDC unterstützt (Authorization Code Flow mit PKCE); SAML wäre ein eigenes Protokoll-Modul.
+- **Kein externer Secret-Manager** (Vault, KMS). Schlüssel kommen aus Umgebungsvariablen; S3- und OIDC-Zugangsdaten ebenfalls.
+- **Agent-Builder ist formularbasiert**, kein Drag-and-drop-Canvas (bewusste Entscheidung, siehe [ADR 0004](docs/adr/0004-formular-statt-canvas.md)).
 - **Keine Code-Ausführung** und keine frei konfigurierbaren HTTP-Werkzeuge – bewusst, aus Sicherheitsgründen.
-- **Keine OCR:** Gescannte PDFs ohne Textebene liefern keinen Inhalt (der Upload wird dann mit Fehlermeldung markiert).
-- **Keine automatische Erkennung personenbezogener Daten.** Die Steuerung erfolgt über die Einstufung von Wissensdatenbanken, Wissensvorschlägen und Agent-zu-Agent-Anfragen sowie die Freigaben der Provider; Menschen legen sie fest. Was Benutzer selbst in den Chat tippen, geht an den Provider des Agenten. Wählen Sie für Agenten, mit denen personenbezogene Daten besprochen werden, deshalb einen entsprechend freigegebenen Provider.
-- **Antworten werden nicht gestreamt**, sondern vollständig angezeigt.
-- **Vektorsuche ohne ANN-Index:** Embeddings beliebiger Dimension werden exakt (sequentiell pro Wissensdatenbank) verglichen. Das ist für Zehntausende Chunks pro Mandant schnell genug; für Millionen Chunks wäre ein HNSW-Index pro Dimension nötig (siehe [ADR 0002](docs/adr/0002-chunk-store-dbal-pgvector.md)).
+- **PII-Vorabprüfung ist strukturell:** Die automatische Erkennung (E-Mail, IBAN mit Prüfsumme, Kreditkarten mit Luhn, Telefonnummern, Sozialversicherungs-/Steuernummern, IP-Adressen) ist ein Hinweis, keine semantische Klassifikation — falsch-negative sind möglich. Die menschliche Einstufung bleibt maßgeblich. Was Benutzer selbst in den Chat tippen, geht an den Provider des Agenten; wählen Sie dafür entsprechend freigegebene Provider.
+- **OCR ist best-effort:** Gescannte PDFs werden nur erkannt, wenn `tesseract`/`pdftoppm` im Image vorhanden sind (im offiziellen Image enthalten); ohne OCR behält das Dokument eine klare Fehlermeldung.
+- **Vektorsuche: exakt bis zur Schwelle, dann ANN.** Embeddings werden zunächst exakt verglichen; ab einer konfigurierbaren Chunk-Anzahl erzeugt `app:vector:ensure-indexes` einen HNSW-Index pro Dimension (siehe [ADR 0002](docs/adr/0002-chunk-store-dbal-pgvector.md)). Unterhalb der Schwelle ist der exakte Scan schneller.
 - **Symfony AI 0.15 ist experimentell** (keine BC-Garantie vor 1.0). Die Nutzung ist im `LlmGateway` gekapselt, damit Updates an einer Stelle angepasst werden können.
 - **Getestete Umgebung:** Die Test-Suite, PHPStan und ein manueller End-to-End-Durchlauf (Einladung, MFA, Provider, Upload/Indizierung, Agent-Freigabe, Chat mit Quellen und Werkzeugen, Mandantentrennung, Audit) liefen lokal auf PHP 8.3 und PostgreSQL 16 mit pgvector, mit simuliertem LLM-Provider. Das Docker-Image (PHP 8.5, PostgreSQL 18) und echte Provider-APIs konnten in der Entwicklungsumgebung nicht ausgeführt werden; die CI baut und testet das Image bei jedem Push. Führen Sie vor dem Produktivgang einmal die CI bzw. `docker compose up` aus und testen Sie jeden Provider mit dem Verbindungstest.
 

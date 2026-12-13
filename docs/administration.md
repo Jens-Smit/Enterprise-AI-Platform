@@ -32,6 +32,8 @@ Sie können nur Rollen vergeben oder anlegen, deren Berechtigungen Sie selbst im
 
 ## Benutzer
 
+Mit aktiviertem OIDC-SSO (Betriebskonfiguration, siehe `docs/operations.md`) melden sich Benutzer über den zentralen Anbieter an. Neue Konten entstehen automatisch im konfigurierten Mandanten mit der konfigurierten Standardrolle; die Rollenzuweisung danach folgt den gewohnten Regeln.
+
 *Administration → Benutzer → Neuer Benutzer*: Name, E-Mail, primäre Einheit, weitere Einheiten, Rollen. Die Person erhält eine Einladung (gültig 7 Tage; Links zum Zurücksetzen des Passworts 1 Stunde) und setzt ihr Passwort selbst; Passwörter werden nie per E-Mail verschickt. Abgelaufene Einladungen lassen sich erneut senden.
 
 Deaktivierte Benutzer werden sofort abgemeldet. Beim Löschen eines Benutzers werden seine Unterhaltungen gelöscht. Audit-Einträge bleiben erhalten (append-only).
@@ -56,7 +58,8 @@ Gespeicherte API-Schlüssel werden nie wieder angezeigt. Zum Ersetzen geben Sie 
   - Wissensvorschläge der Kategorien *Personenbezogen*/*Vertraulich* können nur in entsprechend eingestufte Wissensdatenbanken übernommen werden.
 - **Dokumentrechte:** Einzelne Dokumente lassen sich auf Einheiten beschränken. Die Beschränkung wirkt sofort in der Suche, ohne Neuindizierung. Agenten finden nur, was der fragende Benutzer lesen darf.
 - **Widerrufen** entfernt ein Dokument aus der Suche, ohne es zu löschen; **Löschen** entfernt Datei und Abschnitte endgültig.
-- Unterstützte Formate: PDF (mit Textebene), DOCX, ODT, TXT, Markdown, CSV, HTML. Maximale Größe: `APP_UPLOAD_MAX_BYTES`.
+- Unterstützte Formate: PDF, DOCX, ODT, TXT, Markdown, CSV, HTML. Maximale Größe: `APP_UPLOAD_MAX_BYTES`. Gescannte PDFs ohne Textebene werden automatisch per OCR gelesen (im Betrieb aktiviert); Dokumente mit OCR-Text sind entsprechend markiert.
+- **Automatische Vorabprüfung personenbezogener Daten:** Beim Indizieren wird der extrahierte Text auf strukturelle Muster geprüft (E-Mail, IBAN, Kreditkarten, Telefonnummern, Sozialversicherungs-/Steuernummern, IP-Adressen). Die Dokumentansicht zeigt die Anzahl der Funde je Kategorie als Warnhinweis — nie die Werte selbst. Die Prüfung ist ein Hinweis: Prüfen Sie Einstufung, Dokumentrechte und Sichtbarkeit; die menschliche Entscheidung bleibt maßgeblich.
 
 ## Agenten
 
