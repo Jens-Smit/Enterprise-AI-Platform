@@ -14,6 +14,7 @@ use App\Entity\ChatMessage;
 use App\Entity\Conversation;
 use App\Entity\User;
 use App\Enum\MessageRole;
+use App\Service\BudgetExceededException;
 use App\Service\BudgetGuard;
 use App\Service\UsageRecorder;
 use Doctrine\ORM\EntityManagerInterface;
@@ -49,6 +50,24 @@ class ChatService
      */
     public function send(Conversation $conversation, User $user, string $text): ChatMessage
     {
+        $stream = $this->sendStream($conversation, $user, $text);
+        foreach ($stream as $_) {
+        }
+
+        return $stream->getReturn();
+    }
+
+    /**
+     * Streams the assistant answer while it is being generated. Yields the same event
+     * arrays as {@see AgentRunner::runStream()} ('delta' and 'tool'); the generator
+     * returns the persisted {@see ChatMessage} (assistant answer or error notice).
+     * The user message is persisted before the first event, so a lost connection still
+     * leaves a consistent conversation; the answer is only persisted when complete.
+     *
+     * @return \Generator<int, array<string, mixed>, null, ChatMessage>
+     */
+    public function sendStream(Conversation $conversation, User $user, string $text): \Generator
+    {
         if (!$conversation->isOwnedBy($user)) {
             throw new \DomainException('Only the owner can write into a conversation.');
         }
@@ -72,8 +91,12 @@ class ChatService
         try {
             $this->budget->assertWithinBudget($user, $agent);
             $runtime = $this->resolver->forConversation($conversation);
-            $result = $this->runner->run($runtime, $user, $history, $text, $conversation);
-        } catch (LlmException|\App\Service\BudgetExceededException $e) {
+            $resultStream = $this->runner->runStream($runtime, $user, $history, $text, $conversation);
+            foreach ($resultStream as $event) {
+                yield $event;
+            }
+            $result = $resultStream->getReturn();
+        } catch (LlmException|BudgetExceededException $e) {
             $notice = new ChatMessage($conversation, MessageRole::Notice, $e->getMessage());
             $this->em->persist($notice);
             $this->em->flush();
