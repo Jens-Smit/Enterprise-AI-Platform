@@ -13,7 +13,7 @@ use Doctrine\ORM\EntityManagerInterface;
 class DocumentIndexer
 {
     public function __construct(
-        private readonly FileStorage $storage,
+        private readonly DocumentStorageInterface $storage,
         private readonly TextExtractor $extractor,
         private readonly TextChunker $chunker,
         private readonly ChunkStore $chunks,

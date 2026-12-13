@@ -8,10 +8,11 @@ use App\Entity\Tenant;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * Stores uploaded files outside the web root. Paths are generated, never taken from
- * user input, and every read is confined to the storage directory (no path traversal).
+ * Local-volume implementation of {@see DocumentStorageInterface}. Stores uploaded files
+ * outside the web root. Paths are generated, never taken from user input, and every read
+ * is confined to the storage directory (no path traversal).
  */
-class FileStorage
+class FileStorage implements DocumentStorageInterface
 {
     public function __construct(private readonly string $storageDir)
     {
@@ -61,5 +62,10 @@ class FileStorage
         if (is_file($path)) {
             unlink($path);
         }
+    }
+
+    public function isHealthy(): bool
+    {
+        return is_dir($this->storageDir) && is_writable($this->storageDir);
     }
 }

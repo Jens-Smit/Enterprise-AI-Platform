@@ -16,7 +16,7 @@ use App\Form\DocumentUploadType;
 use App\Form\KnowledgeBaseFormType;
 use App\Form\KnowledgeEntryType;
 use App\Form\RestrictionType;
-use App\Knowledge\FileStorage;
+use App\Knowledge\DocumentStorageInterface;
 use App\Knowledge\KnowledgeService;
 use App\Knowledge\UploadRejectedException;
 use App\Repository\DocumentRepository;
@@ -28,7 +28,6 @@ use App\Security\PermissionChecker;
 use App\Security\Voter\AppVoter;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -268,14 +267,15 @@ final class KnowledgeController extends AbstractAppController
     }
 
     #[Route('/document/{id}/download', name: 'app_document_download', methods: ['GET'])]
-    public function download(string $id, FileStorage $storage): Response
+    public function download(string $id, DocumentStorageInterface $storage): Response
     {
         $document = $this->readableDocument($id);
         if (null === $document->getStoragePath()) {
             throw $this->createNotFoundException();
         }
-        $response = new BinaryFileResponse($storage->absolute($document->getStoragePath()));
-        // Always as attachment and never rendered inline (uploaded HTML must not execute in our origin).
+        // Works for every storage driver (local volume and S3 alike); always as an
+        // attachment, never rendered inline (uploaded HTML must not execute in our origin).
+        $response = new Response($storage->read($document->getStoragePath()));
         $response->headers->set('Content-Type', $document->getMimeType() ?? 'application/octet-stream');
         $response->setContentDisposition(ResponseHeaderBag::DISPOSITION_ATTACHMENT, $document->getOriginalFilename() ?? 'dokument', 'dokument');
         $response->headers->set('Content-Security-Policy', "default-src 'none'; sandbox");

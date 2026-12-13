@@ -28,7 +28,7 @@ class KnowledgeService
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly UploadPolicy $uploadPolicy,
-        private readonly FileStorage $storage,
+        private readonly DocumentStorageInterface $storage,
         private readonly ChunkStore $chunks,
         private readonly MessageBusInterface $bus,
         private readonly AuditLogger $audit,

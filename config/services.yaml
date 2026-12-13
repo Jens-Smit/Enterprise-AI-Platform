@@ -1,5 +1,15 @@
 parameters:
     app.storage_dir: '%env(resolve:APP_STORAGE_DIR)%'
+    # Defaults as container parameters, so unset environment variables resolve to
+    # '' / 'local' instead of EnvNotFoundException (S3 is validated lazily).
+    app.storage_driver_default: 'local'
+    app.s3_empty: ''
+    app.storage_driver: '%env(default:app.storage_driver_default:APP_STORAGE_DRIVER)%'
+    app.s3_endpoint: '%env(default:app.s3_empty:S3_ENDPOINT)%'
+    app.s3_bucket: '%env(default:app.s3_empty:S3_BUCKET)%'
+    app.s3_region: '%env(default:app.s3_empty:S3_REGION)%'
+    app.s3_access_key_id: '%env(default:app.s3_empty:S3_ACCESS_KEY_ID)%'
+    app.s3_secret_access_key: '%env(default:app.s3_empty:S3_SECRET_ACCESS_KEY)%'
     app.upload_max_bytes: '%env(int:APP_UPLOAD_MAX_BYTES)%'
     # Secure default: missing, empty or invalid values resolve to "false" (SSRF protection stays on).
     app.provider_allow_private_networks: '%env(default:false:bool:APP_PROVIDER_ALLOW_PRIVATE_NETWORKS)%'
@@ -27,6 +37,21 @@ services:
         arguments:
             $tools: !tagged_iterator app.tool
 
+    App\Knowledge\S3Storage:
+        arguments:
+            $endpoint: '%app.s3_endpoint%'
+            $bucket: '%app.s3_bucket%'
+            $region: '%app.s3_region%'
+            $accessKeyId: '%app.s3_access_key_id%'
+            $secretAccessKey: '%app.s3_secret_access_key%'
+
+    App\Knowledge\StorageSelector:
+        arguments:
+            $driver: '%app.storage_driver%'
+
+    App\Knowledge\DocumentStorageInterface:
+        factory: ['@App\Knowledge\StorageSelector', 'select']
+
     Symfony\Component\HttpFoundation\Session\Storage\Handler\PdoSessionHandler:
         arguments:
             - '%env(DATABASE_URL)%'
@@ -40,6 +65,13 @@ when@test:
             public: true
         App\Tests\Support\MockLlmHttpClient:
             public: true
+        App\Knowledge\StorageSelector:
+            public: true
+            arguments:
+                $driver: '%app.storage_driver%'
+        App\Knowledge\DocumentStorageInterface:
+            public: true
+            factory: ['@App\Knowledge\StorageSelector', 'select']
         App\Ai\ProviderHttpClientFactory:
             arguments:
                 $httpClient: '@App\Tests\Support\MockLlmHttpClient'
