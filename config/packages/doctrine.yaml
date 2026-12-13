@@ -5,7 +5,7 @@ doctrine:
         profiling_collect_backtrace: '%kernel.debug%'
         use_savepoints: true
         # Tables managed outside the ORM (raw SQL / third-party):
-        schema_filter: ~^(?!(knowledge_chunk|messenger_messages|messenger_messages_id_seq|sessions|lock_keys)$)~
+        schema_filter: ~^(?!(knowledge_chunk|messenger_messages|messenger_messages_id_seq|sessions|lock_keys|metrics_counter)$)~
     orm:
         auto_generate_proxy_classes: true
         validate_xml_mapping: true
