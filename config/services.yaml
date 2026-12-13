@@ -15,6 +15,18 @@ parameters:
     app.otel_metrics_url: '%env(default:app.otel_empty:OTEL_METRICS_URL)%'
     app.otel_metrics_token: '%env(default:app.otel_empty:OTEL_METRICS_TOKEN)%'
     app.upload_max_bytes: '%env(int:APP_UPLOAD_MAX_BYTES)%'
+    app.ocr_enabled: '%env(default:app.ocr_enabled_default:APP_OCR_ENABLED)%'
+    app.ocr_enabled_default: true
+    app.ocr_pdftoppm_bin: '%env(default:app.ocr_pdftoppm_default:OCR_PDFTOPPM_BIN)%'
+    app.ocr_pdftoppm_default: 'pdftoppm'
+    app.ocr_tesseract_bin: '%env(default:app.ocr_tesseract_default:OCR_TESSERACT_BIN)%'
+    app.ocr_tesseract_default: 'tesseract'
+    app.ocr_language: '%env(default:app.ocr_language_default:OCR_LANGUAGE)%'
+    app.ocr_language_default: 'deu+eng'
+    app.ocr_max_pages: '%env(default:app.ocr_max_pages_default:APP_OCR_MAX_PAGES)%'
+    app.ocr_max_pages_default: 25
+    app.ocr_dpi: '%env(default:app.ocr_dpi_default:APP_OCR_DPI)%'
+    app.ocr_dpi_default: 200
     # Secure default: missing, empty or invalid values resolve to "false" (SSRF protection stays on).
     app.provider_allow_private_networks: '%env(default:false:bool:APP_PROVIDER_ALLOW_PRIVATE_NETWORKS)%'
 
