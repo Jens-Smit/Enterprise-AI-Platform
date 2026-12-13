@@ -54,9 +54,8 @@ final class KnowledgeScreeningTest extends FunctionalTestCase
         self::assertResponseRedirects();
         @unlink((string) $tmp);
 
-        /** @var Document $document */
         $document = $this->em()->getRepository(Document::class)->findOneBy(['knowledgeBase' => $kb]);
-        self::assertNotNull($document);
+        self::assertInstanceOf(Document::class, $document);
         $this->fx->service(IndexDocumentHandler::class)(new IndexDocument($document->getId()->toRfc4122(), $this->fx->tenant->getId()->toRfc4122()));
         $this->em()->refresh($document);
 

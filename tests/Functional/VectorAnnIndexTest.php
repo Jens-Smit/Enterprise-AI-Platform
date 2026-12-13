@@ -26,9 +26,9 @@ final class VectorAnnIndexTest extends FunctionalTestCase
         $this->em()->refresh($doc);
 
         $vectorIndex = $this->fx->service(VectorIndexService::class);
-        \assert($vectorIndex instanceof VectorIndexService);
+        self::assertInstanceOf(VectorIndexService::class, $vectorIndex);
         $chunks = $this->fx->service(ChunkStore::class);
-        \assert($chunks instanceof ChunkStore);
+        self::assertInstanceOf(ChunkStore::class, $chunks);
 
         $overview = $vectorIndex->dimensionOverview();
         self::assertCount(1, $overview);

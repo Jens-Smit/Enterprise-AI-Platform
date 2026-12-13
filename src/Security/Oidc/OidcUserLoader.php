@@ -13,7 +13,7 @@ use App\Repository\TenantRepository;
 use App\Repository\UserRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\Security\Core\Exception\UsernameNotFoundException;
+use Symfony\Component\Security\Core\Exception\UserNotFoundException;
 
 /**
  * Resolves the OIDC identity to a platform user. Known e-mail addresses simply log in;
@@ -43,21 +43,21 @@ final class OidcUserLoader
         $user = $this->users->findOneBy(['email' => $email]);
         if (null !== $user) {
             if (!$user->isActive()) {
-                throw new UsernameNotFoundException('Das Konto ist deaktiviert.');
+                throw new UserNotFoundException('Das Konto ist deaktiviert.');
             }
 
             return $user;
         }
         if ('' === trim($this->provisionTenantSlug) || '' === trim($this->provisionRoleName)) {
-            throw new UsernameNotFoundException('Für diese E-Mail-Adresse existiert kein Konto.');
+            throw new UserNotFoundException('Für diese E-Mail-Adresse existiert kein Konto.');
         }
         $tenant = $this->tenants->findOneBy(['slug' => trim($this->provisionTenantSlug)]);
         if (null === $tenant) {
-            throw new UsernameNotFoundException('Der Mandant für neue SSO-Konten existiert nicht.');
+            throw new UserNotFoundException('Der Mandant für neue SSO-Konten existiert nicht.');
         }
         $role = $this->em->getRepository(Role::class)->findOneBy(['tenant' => $tenant, 'name' => trim($this->provisionRoleName)]);
         if (null === $role) {
-            throw new UsernameNotFoundException('Die Rolle für neue SSO-Konten existiert nicht.');
+            throw new UserNotFoundException('Die Rolle für neue SSO-Konten existiert nicht.');
         }
         $user = new User($tenant, $email, '' !== trim($displayName) ? trim($displayName) : $email);
         $user->setPassword('!');

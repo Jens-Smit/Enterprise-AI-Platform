@@ -101,7 +101,7 @@ final class OidcClient
             (string) $metadata['issuer'],
             $this->clientId,
             $expectedNonce,
-            $this->jwks((string) ($metadata['jwks_uri'] ?? '')),
+            $this->jwks($metadata['jwks_uri']),
         );
 
         return ['sub' => $claims['sub'], 'email' => $claims['email'], 'name' => $claims['name']];

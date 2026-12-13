@@ -14,9 +14,9 @@ use Symfony\Component\Security\Core\Exception\AuthenticationException;
 use Symfony\Component\Security\Core\Exception\CustomUserMessageAuthenticationException;
 use Symfony\Component\Security\Http\Authenticator\AbstractAuthenticator;
 use Symfony\Component\Security\Http\Authenticator\Passport\Badge\RememberMeBadge;
+use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
 use Symfony\Component\Security\Http\Authenticator\Passport\Passport;
 use Symfony\Component\Security\Http\Authenticator\Passport\SelfValidatingPassport;
-use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
 
 /**
  * Handles the OIDC callback (route app_oidc_check). The authorization flow itself is
@@ -69,17 +69,20 @@ final class OidcAuthenticator extends AbstractAuthenticator
         );
     }
 
-    public function onAuthenticationSuccess(Request $request, TokenInterface $token, string $firewallName): ?Response
+    public function onAuthenticationSuccess(Request $request, TokenInterface $token, string $firewallName): Response
     {
         $this->metrics->increment('sso_logins_total', ['result' => 'success']);
 
         return new RedirectResponse($this->urlGenerator->generate('app_dashboard'));
     }
 
-    public function onAuthenticationFailure(Request $request, AuthenticationException $exception): ?Response
+    public function onAuthenticationFailure(Request $request, AuthenticationException $exception): Response
     {
         $this->metrics->increment('sso_logins_total', ['result' => 'failure']);
-        $request->getSession()->getFlashBag()->add('error', $exception->getMessage() ?: 'Die Anmeldung über SSO ist fehlgeschlagen.');
+        $session = $request->getSession();
+        if ($session instanceof \Symfony\Component\HttpFoundation\Session\Session) {
+            $session->getFlashBag()->add('error', $exception->getMessage() ?: 'Die Anmeldung über SSO ist fehlgeschlagen.');
+        }
 
         return new RedirectResponse($this->urlGenerator->generate('app_login'));
     }

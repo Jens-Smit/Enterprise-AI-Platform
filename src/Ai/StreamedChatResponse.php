@@ -31,8 +31,8 @@ final class StreamedChatResponse
     private int $completionTokens = 0;
 
     /**
-     * @param \Closure(): StreamResult                          $invoke     starts the provider request and returns the stream
-     * @param \Closure(\Throwable): \Throwable                  $mapError   translates provider failures raised while streaming
+     * @param \Closure(): StreamResult         $invoke   starts the provider request and returns the stream
+     * @param \Closure(\Throwable): \Throwable $mapError translates provider failures raised while streaming
      */
     public function __construct(private readonly \Closure $invoke, private readonly \Closure $mapError)
     {
@@ -62,7 +62,7 @@ final class StreamedChatResponse
             throw ($this->mapError)($e);
         }
 
-        $this->toolCalls = $result->getAssistantMessage()->getToolCalls();
+        $this->toolCalls = array_values($result->getAssistantMessage()->getToolCalls());
         $this->promptTokens = 0;
         $this->completionTokens = 0;
         $usage = $result->getMetadata()->get('token_usage');
@@ -100,7 +100,7 @@ final class StreamedChatResponse
      */
     public function contentParts(): array
     {
-        return null !== $this->result ? $this->result->getAssistantMessage()->getContent() : [];
+        return null !== $this->result ? array_values($this->result->getAssistantMessage()->getContent()) : [];
     }
 
     public function isFinished(): bool

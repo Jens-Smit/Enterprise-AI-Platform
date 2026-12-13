@@ -53,7 +53,7 @@ final class PiiDetector
         foreach (['iban', 'credit_card'] as $category) {
             preg_match_all(self::PATTERNS[$category], $text, $matches, \PREG_OFFSET_CAPTURE);
             $count = 0;
-            foreach ($matches[0] ?? [] as $match) {
+            foreach ($matches[0] as $match) {
                 if ($this->plausible($category, $match[0])) {
                     ++$count;
                 } else {
@@ -70,7 +70,7 @@ final class PiiDetector
                 continue;
             }
             preg_match_all($pattern, $text, $matches);
-            if ([] !== ($matches[0] ?? [])) {
+            if ([] !== $matches[0]) {
                 $findings[] = ['category' => $category, 'count' => \count($matches[0])];
             }
         }
@@ -83,7 +83,10 @@ final class PiiDetector
      */
     private function plausible(string $category, string $match): bool
     {
-        $digits = preg_replace('/\D/', '', $match) ?? '';
+        $digits = (string) preg_replace('/\D/', '', $match);
+        if ('' === $digits) {
+            return false;
+        }
         if ('credit_card' === $category) {
             return $this->luhn($digits);
         }
@@ -130,7 +133,7 @@ final class PiiDetector
         $rearranged = substr($iban, 4).substr($iban, 0, 4);
         $numeric = '';
         foreach (str_split($rearranged) as $char) {
-            $numeric .= ctype_digit($char) ? $char : (string) (ord($char) - 55);
+            $numeric .= ctype_digit($char) ? $char : (string) (\ord($char) - 55);
         }
 
         return 1 === self::mod97($numeric);

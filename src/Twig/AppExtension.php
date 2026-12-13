@@ -78,6 +78,7 @@ final class AppExtension extends AbstractExtension
 
         return number_format($size, 0 === $i ? 0 : 1, ',', '.').' '.$units[$i];
     }
+
     /**
      * German labels for the PII screening categories shown in the document view.
      */

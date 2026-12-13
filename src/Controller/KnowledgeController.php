@@ -277,7 +277,7 @@ final class KnowledgeController extends AbstractAppController
         // attachment, never rendered inline (uploaded HTML must not execute in our origin).
         $response = new Response($storage->read($document->getStoragePath()));
         $response->headers->set('Content-Type', $document->getMimeType() ?? 'application/octet-stream');
-        $response->setContentDisposition(ResponseHeaderBag::DISPOSITION_ATTACHMENT, $document->getOriginalFilename() ?? 'dokument', 'dokument');
+        $response->headers->set('Content-Disposition', $response->headers->makeDisposition(ResponseHeaderBag::DISPOSITION_ATTACHMENT, $document->getOriginalFilename() ?? 'dokument', 'dokument'));
         $response->headers->set('Content-Security-Policy', "default-src 'none'; sandbox");
         $this->audit->log('knowledge.document.download', resourceType: 'document', resourceId: $document->getId()->toRfc4122());
 

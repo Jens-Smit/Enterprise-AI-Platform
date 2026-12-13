@@ -21,8 +21,9 @@ final class OidcSsoTest extends FunctionalTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->idp = static::getContainer()->get(MockOidpHttpClient::class);
-        \assert($this->idp instanceof MockOidpHttpClient);
+        $idp = static::getContainer()->get(MockOidpHttpClient::class);
+        self::assertInstanceOf(MockOidpHttpClient::class, $idp);
+        $this->idp = $idp;
         // Discovery document and JWKS are cached; start with a clean slate like the IdP restarted.
         static::getContainer()->get('cache.app')->clear();
     }
@@ -50,8 +51,8 @@ final class OidcSsoTest extends FunctionalTestCase
         self::assertNotEmpty($params['nonce']);
 
         // The IdP remembers nonce and PKCE challenge from the redirect.
-        $this->idp->expectedNonce = $params['nonce'];
-        $this->idp->codeChallenge = $params['code_challenge'];
+        $this->idp->expectedNonce = self::str($params['nonce'] ?? null);
+        $this->idp->codeChallenge = self::str($params['code_challenge'] ?? null);
 
         $this->client->request('GET', '/login/oidc/check', ['code' => 'mock-code', 'state' => $params['state']]);
         self::assertResponseRedirects('/');
@@ -60,11 +61,12 @@ final class OidcSsoTest extends FunctionalTestCase
         self::assertSame('test-client', $tokenRequest['client_id']);
         self::assertStringContainsString('/login/oidc/check', $tokenRequest['redirect_uri']);
 
-        /** @var User $user */
         $user = $this->em()->getRepository(User::class)->findOneBy(['email' => 'neu@sso.test']);
-        self::assertNotNull($user, 'user provisioned by SSO');
+        self::assertInstanceOf(User::class, $user, 'user provisioned by SSO');
         self::assertSame('Neuer SSO-Benutzer', $user->getDisplayName());
-        self::assertSame('sso', $user->getTenant()->getSlug());
+        $tenant = $user->getTenant();
+        self::assertInstanceOf(\App\Entity\Tenant::class, $tenant);
+        self::assertSame('sso', $tenant->getSlug());
         self::assertFalse($user->isPlatformAdmin());
         self::assertSame('!', $user->getPassword(), 'no usable local password');
 
@@ -79,15 +81,15 @@ final class OidcSsoTest extends FunctionalTestCase
         $this->client->request('GET', '/login/oidc');
         $location = (string) $this->client->getResponse()->headers->get('Location');
         parse_str((string) parse_url($location, \PHP_URL_QUERY), $params);
-        $this->idp->expectedNonce = $params['nonce'];
-        $this->idp->codeChallenge = $params['code_challenge'];
+        $this->idp->expectedNonce = self::str($params['nonce'] ?? null);
+        $this->idp->codeChallenge = self::str($params['code_challenge'] ?? null);
 
         $this->idp->tokenEmail = $employee->getEmail();
         $this->idp->tokenName = $employee->getDisplayName();
         $this->client->request('GET', '/login/oidc/check', ['code' => 'mock-code', 'state' => $params['state']]);
         self::assertResponseRedirects('/');
         $this->client->followRedirect();
-        self::assertStatus(200, 'the known user reaches the dashboard');
+        self::assertStatus(200);
         self::assertEmpty($this->em()->getRepository(User::class)->findBy(['email' => 'neu@sso.test']), 'no phantom user created');
     }
 
@@ -96,8 +98,8 @@ final class OidcSsoTest extends FunctionalTestCase
         $this->client->request('GET', '/login/oidc');
         $location = (string) $this->client->getResponse()->headers->get('Location');
         parse_str((string) parse_url($location, \PHP_URL_QUERY), $params);
-        $this->idp->expectedNonce = $params['nonce'];
-        $this->idp->codeChallenge = $params['code_challenge'];
+        $this->idp->expectedNonce = self::str($params['nonce'] ?? null);
+        $this->idp->codeChallenge = self::str($params['code_challenge'] ?? null);
 
         $this->client->request('GET', '/login/oidc/check', ['code' => 'mock-code', 'state' => 'forged-state']);
         self::assertResponseRedirects('/login');
@@ -112,5 +114,10 @@ final class OidcSsoTest extends FunctionalTestCase
     {
         $this->idp->tokenRequests = [];
         parent::tearDown();
+    }
+
+    private static function str(mixed $value): string
+    {
+        return \is_string($value) ? $value : '';
     }
 }

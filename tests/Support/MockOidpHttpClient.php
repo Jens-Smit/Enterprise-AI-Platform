@@ -32,20 +32,27 @@ final class MockOidpHttpClient extends MockHttpClient
 
     public function __construct()
     {
-        $resource = \openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => \OPENSSL_KEYTYPE_RSA]);
-        $details = \openssl_pkey_get_details($resource);
-        \assert(\is_array($details));
+        $resource = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => \OPENSSL_KEYTYPE_RSA]);
+        if (false === $resource) {
+            throw new \RuntimeException('OpenSSL key generation failed.');
+        }
+        $details = openssl_pkey_get_details($resource);
+        if (false === $details || !isset($details['rsa']['n'], $details['rsa']['e'])) {
+            throw new \RuntimeException('OpenSSL key details unavailable.');
+        }
         // Details['key'] contains the public key only; export the private key for signing.
-        \assert(\openssl_pkey_export($resource, $privateKeyPem));
+        if (!openssl_pkey_export($resource, $privateKeyPem)) {
+            throw new \RuntimeException('OpenSSL key export failed.');
+        }
         $this->privateKey = $privateKeyPem;
-        $modulus = self::base64urlEncode($details['rsa']['n']);
+        $modulus = self::base64urlEncode((string) $details['rsa']['n']);
         $this->jwk = [
             'kty' => 'RSA',
             'alg' => 'RS256',
             'use' => 'sig',
             'kid' => 'test-key-1',
             'n' => $modulus,
-            'e' => self::base64urlEncode($details['rsa']['e']),
+            'e' => self::base64urlEncode((string) $details['rsa']['e']),
         ];
         parent::__construct(fn (string $method, string $url, array $options): MockResponse => self::respond($this, $method, $url, $options));
     }
@@ -72,16 +79,16 @@ final class MockOidpHttpClient extends MockHttpClient
         if (str_ends_with($path, '/token')) {
             parse_str((string) ($options['body'] ?? ''), $body);
             $idp->tokenRequests[] = [
-                'grant_type' => (string) ($body['grant_type'] ?? ''),
-                'code' => (string) ($body['code'] ?? ''),
-                'redirect_uri' => (string) ($body['redirect_uri'] ?? ''),
-                'client_id' => (string) ($body['client_id'] ?? ''),
-                'code_verifier' => (string) ($body['code_verifier'] ?? ''),
+                'grant_type' => self::str($body['grant_type'] ?? null),
+                'code' => self::str($body['code'] ?? null),
+                'redirect_uri' => self::str($body['redirect_uri'] ?? null),
+                'client_id' => self::str($body['client_id'] ?? null),
+                'code_verifier' => self::str($body['code_verifier'] ?? null),
             ];
             if ('authorization_code' !== ($body['grant_type'] ?? '') || 'mock-code' !== ($body['code'] ?? '')) {
                 return self::json(['error' => 'invalid_grant'], 400);
             }
-            if (null !== $idp->codeChallenge && !hash_equals($idp->codeChallenge, self::base64urlEncode(hash('sha256', (string) ($body['code_verifier'] ?? ''), true)))) {
+            if (null !== $idp->codeChallenge && !hash_equals($idp->codeChallenge, self::base64urlEncode(hash('sha256', self::str($body['code_verifier'] ?? null), true)))) {
                 return self::json(['error' => 'invalid_grant'], 400);
             }
 
@@ -112,7 +119,7 @@ final class MockOidpHttpClient extends MockHttpClient
             'name' => $name ?? 'Neuer SSO-Benutzer',
             'nonce' => $nonce ?? $this->expectedNonce ?? '',
         ], \JSON_THROW_ON_ERROR));
-        \openssl_sign($header.'.'.$payload, $signature, $this->privateKey, \OPENSSL_ALGO_SHA256);
+        openssl_sign($header.'.'.$payload, $signature, $this->privateKey, \OPENSSL_ALGO_SHA256);
 
         return $header.'.'.$payload.'.'.self::base64urlEncode((string) $signature);
     }
@@ -128,5 +135,10 @@ final class MockOidpHttpClient extends MockHttpClient
     private static function base64urlEncode(string $data): string
     {
         return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
+    }
+
+    private static function str(mixed $value): string
+    {
+        return \is_string($value) ? $value : '';
     }
 }

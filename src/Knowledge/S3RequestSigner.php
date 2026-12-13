@@ -16,10 +16,6 @@ final class S3RequestSigner
 {
     private const ALGORITHM = 'AWS4-HMAC-SHA256';
 
-    /**
-     * @param array<string, string> $headers lowercase header name => value (must contain "host")
-     * @param array<string, string> $query   query parameters (raw values, will be RFC 3986 encoded)
-     */
     public function __construct(
         private readonly string $accessKeyId,
         private readonly string $secretAccessKey,

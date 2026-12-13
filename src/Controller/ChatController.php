@@ -140,7 +140,9 @@ final class ChatController extends AbstractAppController
         }
 
         $message = (string) $request->request->get('message');
-        $send = fn (): \Generator => $this->chat->sendStream($conversation, $this->member(), $message);
+        $send = function () use ($conversation, $message): \Generator {
+            return $this->chat->sendStream($conversation, $this->member(), $message);
+        };
         $render = fn (array $messages): string => $this->renderView('chat/_messages.html.twig', ['messages' => $messages]);
         $emit = static function (string $event, array $data): void {
             echo 'event: '.$event."\n".'data: '.json_encode($data, \JSON_UNESCAPED_UNICODE | \JSON_THROW_ON_ERROR)."\n\n";
@@ -150,7 +152,7 @@ final class ChatController extends AbstractAppController
             flush();
         };
 
-        return new StreamedResponse(function () use ($send, $render, $emit): void {
+        return new StreamedResponse(static function () use ($send, $render, $emit): void {
             $events = 0;
             try {
                 $stream = $send();

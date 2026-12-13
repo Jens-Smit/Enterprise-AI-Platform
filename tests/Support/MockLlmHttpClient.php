@@ -88,6 +88,7 @@ final class MockLlmHttpClient extends MockHttpClient
     /**
      * OpenAI-style SSE body: content/tool-call chunks, a finish chunk carrying usage, [DONE].
      *
+     * @param array<string, mixed>            $body
      * @param list<array<string, mixed>>|null $toolCalls
      */
     private static function sse(array $body, ?string $content, ?array $toolCalls = null): MockResponse

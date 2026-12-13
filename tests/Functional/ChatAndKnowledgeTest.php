@@ -203,8 +203,7 @@ final class ChatAndKnowledgeTest extends FunctionalTestCase
         $this->client->followRedirect();
         $form = $this->client->getCrawler()->filter('form[action$="/messages"]')->form(['message' => 'Wie viel Urlaub habe ich?']);
 
-        $url = preg_replace('#/messages$#', '/stream', $form->getUri());
-        fwrite(\STDERR, "\nURL=$url\n");
+        $url = (string) preg_replace('#/messages$#', '/stream', $form->getUri());
         $this->client->request('POST', $url, $form->getValues(), [], ['HTTP_ACCEPT' => 'text/event-stream']);
         self::assertStatus(200);
         $response = $this->client->getResponse();
@@ -283,8 +282,7 @@ final class ChatAndKnowledgeTest extends FunctionalTestCase
         $this->client->followRedirect();
         $form = $this->client->getCrawler()->filter('form[action$="/messages"]')->form(['message' => 'Merk dir das [tool:propose_knowledge {"knowledge_base":"FAQ","title":"Neu","content":"Inhalt","category":"general"}]']);
 
-        $url = preg_replace('#/messages$#', '/stream', $form->getUri());
-        fwrite(\STDERR, "\nURL=$url\n");
+        $url = (string) preg_replace('#/messages$#', '/stream', $form->getUri());
         $this->client->request('POST', $url, $form->getValues(), [], ['HTTP_ACCEPT' => 'text/event-stream']);
         self::assertStatus(200);
         $body = (string) $this->client->getInternalResponse()->getContent();
@@ -305,11 +303,10 @@ final class ChatAndKnowledgeTest extends FunctionalTestCase
         $crawler = $this->client->request('GET', '/chat');
         $this->client->submit($crawler->filter('form[action="/chat/start/'.$agent->getId().'"]')->form());
         $this->client->followRedirect();
-        $id = $this->client->getCrawler()->filter('form[action$="/messages"]')->attr('action');
-        $id = preg_replace('#^.*?/chat/#', '', preg_replace('#/messages$#', '', $id));
+        $action = (string) $this->client->getCrawler()->filter('form[action$="/messages"]')->attr('action');
+        $id = (string) preg_replace('#^.*?/chat/#', '', (string) preg_replace('#/messages$#', '', $action));
 
         $this->client->request('POST', '/chat/'.$id.'/stream', ['message' => 'Hallo', '_token' => 'invalid'], [], ['HTTP_ACCEPT' => 'text/event-stream']);
         self::assertStatus(403);
     }
-
 }

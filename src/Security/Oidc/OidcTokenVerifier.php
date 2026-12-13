@@ -40,7 +40,7 @@ final class OidcTokenVerifier
         if (null === $key) {
             throw new OidcException('Der Signaturschlüssel des Anbieters ist unbekannt (JWKS enthält kein passendes kid).');
         }
-        if (1 !== \openssl_verify($header.'.'.$payload, self::base64urlDecode($signature), $key, \OPENSSL_ALGO_SHA256)) {
+        if (1 !== openssl_verify($header.'.'.$payload, self::base64urlDecode($signature), $key, \OPENSSL_ALGO_SHA256)) {
             throw new OidcException('Die Signatur des ID-Tokens ist ungültig.');
         }
 
@@ -74,7 +74,7 @@ final class OidcTokenVerifier
     /**
      * @param array<string, mixed> $jwks
      */
-    private function keyFor(array $jwks, string $kid): \OpenSSLAsymmetricKey|null
+    private function keyFor(array $jwks, string $kid): ?\OpenSSLAsymmetricKey
     {
         foreach ($jwks['keys'] ?? [] as $key) {
             if (!\is_array($key) || 'RSA' !== ($key['kty'] ?? '')) {
@@ -93,7 +93,7 @@ final class OidcTokenVerifier
     /**
      * Builds a PEM public key from the modulus/exponent of a JWK (RFC 7518).
      */
-    private function rsaPublicKey(string $n, string $e): \OpenSSLAsymmetricKey|null
+    private function rsaPublicKey(string $n, string $e): ?\OpenSSLAsymmetricKey
     {
         $modulus = self::base64urlDecode($n);
         $exponent = self::base64urlDecode($e);
@@ -102,12 +102,12 @@ final class OidcTokenVerifier
         }
         $rsaPublicKey = self::derSequence(self::derInteger($modulus).self::derInteger($exponent));
         // SubjectPublicKeyInfo: SEQ( SEQ( OID rsaEncryption, NULL ), BIT STRING( SEQ(n, e) ) )
-        $algorithm = self::derSequence("\x06\x09\x2a\x86\x48\x86\xf7\x0d\x01\x01\x01"."\x05\x00");
+        $algorithm = self::derSequence("\x06\x09\x2a\x86\x48\x86\xf7\x0d\x01\x01\x01\x05\x00");
         $bitString = "\x03".self::derLength(\strlen($rsaPublicKey) + 1)."\x00".$rsaPublicKey;
         $spki = self::derSequence($algorithm.$bitString);
         $pem = "-----BEGIN PUBLIC KEY-----\n".chunk_split(base64_encode($spki), 64, "\n")."-----END PUBLIC KEY-----\n";
 
-        $key = \openssl_pkey_get_public($pem);
+        $key = openssl_pkey_get_public($pem);
 
         return false === $key ? null : $key;
     }

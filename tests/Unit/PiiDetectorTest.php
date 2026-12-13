@@ -54,7 +54,7 @@ final class PiiDetectorTest extends TestCase
 
     public function testReturnsNoFindingsForOrdinaryBusinessText(): void
     {
-        $findings = $this->detector->detect("Urlaubsanspruch: 30 Tage pro Jahr. Die Kantine öffnet um 11:30 Uhr.");
+        $findings = $this->detector->detect('Urlaubsanspruch: 30 Tage pro Jahr. Die Kantine öffnet um 11:30 Uhr.');
 
         self::assertSame([], $findings);
     }

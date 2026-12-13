@@ -100,7 +100,7 @@ class LlmGateway
         $options['stream'] = true;
 
         $provider = $model->getProvider();
-        $mapError = fn (\Throwable $e): \Throwable => $this->guard($provider, fn () => throw $e);
+        $mapError = fn (\Throwable $e): \Throwable => $this->guard($provider, static fn () => throw $e);
 
         return new StreamedChatResponse(function () use ($model, $messages, $options): StreamResult {
             $result = $this->guard($model->getProvider(), fn () => $this->platforms->create($model->getProvider())->invoke(self::modelName($model), $messages, $options)->getResult());

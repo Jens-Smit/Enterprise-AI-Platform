@@ -18,7 +18,7 @@ final class StorageTest extends FunctionalTestCase
     public function testDefaultDriverIsTheLocalVolume(): void
     {
         $selector = static::getContainer()->get(StorageSelector::class);
-        \assert($selector instanceof StorageSelector);
+        self::assertInstanceOf(StorageSelector::class, $selector);
         $storage = $selector->select();
 
         self::assertInstanceOf(FileStorage::class, $storage);

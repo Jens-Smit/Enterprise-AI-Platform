@@ -43,8 +43,10 @@ final class MetricsTest extends FunctionalTestCase
     {
         $this->fx->service(MetricsRegistry::class)->increment('test_counter_total', ['kind' => 'x'], 3);
 
-        $client = new class() extends \Symfony\Component\HttpClient\MockHttpClient {
+        $client = new class extends \Symfony\Component\HttpClient\MockHttpClient {
+            /** @var list<array{0: string, 1: string, 2: array<string, mixed>}> */
             public array $calls = [];
+
             public function __construct()
             {
                 parent::__construct(function (string $method, string $url, array $options): \Symfony\Component\HttpClient\Response\MockResponse {
