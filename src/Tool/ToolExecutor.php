@@ -9,6 +9,7 @@ use App\Audit\AuditLogger;
 use App\Entity\ToolExecution;
 use App\Enum\AuditOutcome;
 use App\Enum\ToolExecutionStatus;
+use App\Metrics\MetricsRegistry;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\AI\Platform\Result\ToolCall;
@@ -30,6 +31,7 @@ class ToolExecutor
         private readonly EntityManagerInterface $em,
         private readonly AuditLogger $audit,
         private readonly LoggerInterface $logger,
+        private readonly MetricsRegistry $metrics,
     ) {
     }
 
@@ -68,6 +70,7 @@ class ToolExecutor
             $durationMs,
         ));
         $this->em->flush();
+        $this->metrics->increment('tool_calls_total', ['tool' => $name, 'status' => $result->status->value]);
 
         if (ToolExecutionStatus::Denied === $result->status) {
             $this->audit->log('tool.denied', AuditOutcome::Denied, 'tool', $name, ['reason' => $result->summary], $context->agent->agent->getTenant(), AuditActor::agent($context->agent->agent, $context->user));

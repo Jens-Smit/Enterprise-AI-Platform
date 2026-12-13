@@ -7,6 +7,7 @@ namespace App\Knowledge;
 use App\Ai\LlmGateway;
 use App\Ai\ProviderPolicy;
 use App\Entity\Document;
+use App\Metrics\MetricsRegistry;
 use App\Service\UsageRecorder;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -21,6 +22,7 @@ class DocumentIndexer
         private readonly UsageRecorder $usage,
         private readonly EntityManagerInterface $em,
         private readonly ProviderPolicy $providerPolicy,
+        private readonly MetricsRegistry $metrics,
     ) {
     }
 
@@ -68,9 +70,11 @@ class DocumentIndexer
                 $document->setContent($text);
             }
             $document->markIndexed(\count($rows));
+            $this->metrics->increment('documents_indexed_total', ['status' => 'indexed']);
         } catch (\Throwable $e) {
             $this->chunks->deleteForDocument($document);
             $document->markFailed($e->getMessage());
+            $this->metrics->increment('documents_indexed_total', ['status' => 'failed']);
         }
         $this->em->flush();
     }

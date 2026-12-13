@@ -14,6 +14,7 @@ use App\Entity\ChatMessage;
 use App\Entity\Conversation;
 use App\Entity\User;
 use App\Enum\MessageRole;
+use App\Metrics\MetricsRegistry;
 use App\Service\BudgetExceededException;
 use App\Service\BudgetGuard;
 use App\Service\UsageRecorder;
@@ -33,6 +34,7 @@ class ChatService
         private readonly BudgetGuard $budget,
         private readonly UsageRecorder $usage,
         private readonly AuditLogger $audit,
+        private readonly MetricsRegistry $metrics,
     ) {
     }
 
@@ -100,6 +102,7 @@ class ChatService
             $notice = new ChatMessage($conversation, MessageRole::Notice, $e->getMessage());
             $this->em->persist($notice);
             $this->em->flush();
+            $this->metrics->increment('chat_messages_total', ['role' => 'notice']);
 
             return $notice;
         }
@@ -117,6 +120,7 @@ class ChatService
         $this->em->flush();
 
         $this->usage->record($conversation->getTenant(), $user, $agent, $runtime->model, 'chat', $result->promptTokens, $result->completionTokens);
+        $this->metrics->increment('chat_messages_total', ['role' => 'assistant']);
 
         return $answer;
     }

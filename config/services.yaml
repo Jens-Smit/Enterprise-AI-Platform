@@ -10,6 +10,10 @@ parameters:
     app.s3_region: '%env(default:app.s3_empty:S3_REGION)%'
     app.s3_access_key_id: '%env(default:app.s3_empty:S3_ACCESS_KEY_ID)%'
     app.s3_secret_access_key: '%env(default:app.s3_empty:S3_SECRET_ACCESS_KEY)%'
+    app.metrics_token_empty: ''
+    app.otel_empty: ''
+    app.otel_metrics_url: '%env(default:app.otel_empty:OTEL_METRICS_URL)%'
+    app.otel_metrics_token: '%env(default:app.otel_empty:OTEL_METRICS_TOKEN)%'
     app.upload_max_bytes: '%env(int:APP_UPLOAD_MAX_BYTES)%'
     # Secure default: missing, empty or invalid values resolve to "false" (SSRF protection stays on).
     app.provider_allow_private_networks: '%env(default:false:bool:APP_PROVIDER_ALLOW_PRIVATE_NETWORKS)%'
@@ -51,6 +55,11 @@ services:
 
     App\Knowledge\DocumentStorageInterface:
         factory: ['@App\Knowledge\StorageSelector', 'select']
+
+    App\Metrics\MetricsOtlpExporter:
+        arguments:
+            $endpoint: '%app.otel_metrics_url%'
+            $token: '%app.otel_metrics_token%'
 
     Symfony\Component\HttpFoundation\Session\Storage\Handler\PdoSessionHandler:
         arguments:
