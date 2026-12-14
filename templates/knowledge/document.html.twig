@@ -25,6 +25,18 @@
     {% if document.errorMessage and document.status.value == 'failed' %}
         <div class="flash flash-error">Indexierung fehlgeschlagen: {{ document.errorMessage }}</div>
     {% endif %}
+    {% if document.ocrUsed %}
+        <div class="flash flash-info">Der Text wurde per Texterkennung (OCR) aus einem gescannten PDF ermittelt. Bitte prüfen Sie das Ergebnis.</div>
+    {% endif %}
+    {% if document.piiFindings is not empty %}
+        <div class="flash flash-error">
+            <strong>Automatische Vorabprüfung: Hinweise auf personenbezogene Daten.</strong>
+            {% for finding in document.piiFindings %}
+                {{ finding.count }}× {{ finding.category|pii_category }}{% if not loop.last %} · {% endif %}
+            {% endfor %}
+            Bitte Einstufung und Sichtbarkeit prüfen (menschliche Entscheidung bleibt maßgeblich).
+        </div>
+    {% endif %}
     {% if document.revoked %}
         <div class="flash flash-info">Widerrufen am {{ document.revokedAt|dt }}{% if document.revokedBy %} durch {{ document.revokedBy.displayName }}{% endif %}. Das Dokument wird von Agenten nicht verwendet.</div>
     {% endif %}

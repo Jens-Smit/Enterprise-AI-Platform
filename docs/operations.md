@@ -58,6 +58,19 @@ Bei Betrieb **ohne Docker** setzen Sie `TRUSTED_PROXIES` auf die Adresse Ihres R
 
 Einladungen und Passwort-Reset werden per E-Mail verschickt (`MAILER_DSN`, z. B. `smtp://user:pass@smtp.example.com:587`). Ohne funktionierenden Versand können Sie Einladungslinks über `app:tenant:create` (Ausgabe in der Konsole) erhalten. Benutzer innerhalb eines Mandanten brauchen aber einen Mailversand. Mit `MAILER_DSN=null://null` werden E-Mails verworfen.
 
+## Single Sign-On (OIDC)
+
+Mit `OIDC_ENABLED=1` bietet die Anmeldeseite zusätzlich SSO an (Authorization Code
+Flow mit PKCE `S256`; lokal angelegte Konten bleiben parallel nutzbar). Konfiguration:
+`OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_DISCOVERY_URL` (Discovery-Dokument des
+Anbieters), optional `OIDC_SCOPES` (Standard `openid profile email`). Als Redirect-URI
+muss beim Anbieter `<DEFAULT_URI>/login/oidc/check` hinterlegt sein. ID-Token werden
+gegen den JWKS des Anbieters verifiziert (RS256, Issuer/Audience/Ablauf/Nonce).
+Unbekannte E-Mail-Adressen werden automatisch in den Mandanten `OIDC_PROVISION_TENANT`
+mit der Rolle `OIDC_PROVISION_ROLE` angelegt, wenn beide gesetzt sind (jede Anlage wird
+auditiert); andernfalls müssen Konten vorher lokal angelegt sein. TOTP bleibt wirksam:
+Konten mit eingerichtetem Zweitfaktor durchlaufen auch bei SSO die 2FA-Prüfung.
+
 ## Backup und Wiederherstellung
 
 Drei Dinge gehören in jedes Backup – **alle drei sind nötig**:
@@ -115,11 +128,49 @@ docker compose up -d
 
 `APP_SECRET` kann jederzeit gewechselt werden; dabei werden offene Formulare (CSRF-Token) ungültig. Sitzungen liegen in der Datenbank und bleiben erhalten.
 
+## Objektspeicher (S3) statt Volume
+
+Mit `APP_STORAGE_DRIVER=s3` werden Originaldokumente in einen S3-kompatiblen
+Objektspeicher geschrieben (AWS S3, MinIO, Ceph, …). Benötigte Variablen:
+`S3_ENDPOINT` (z. B. `https://s3.eu-central-1.amazonaws.com`), `S3_BUCKET`,
+`S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`. Die Adressierung erfolgt
+path-style, Anfragen sind AWS-SigV4-signiert (kein SDK im Image). Der lokale Pfad
+`APP_STORAGE_DIR` bleibt für Cache/Logs bestehen; die Readiness-Probe prüft im
+S3-Modus das Erreichen des Buckets. Beim Wechsel des Treibers müssen bestehende
+Dateien manuell übertragen werden (Schlüssel bleiben `<mandant>/<uuid>.bin`).
+
+## Metriken (Prometheus, OTLP)
+
+- `GET /metrics` liefert Zähler im Prometheus-Textformat: `chat_messages_total`,
+  `llm_tokens_total`, `tool_calls_total`, `documents_indexed_total`,
+  `ocr_pages_total`, `pii_findings_total`, `sso_logins_total`. Zugriff nur mit
+  `Authorization: Bearer <METRICS_TOKEN>`; ohne Token antwortet der Endpunkt 404.
+- Die Zähler liegen dauerhaft in der Tabelle `metrics_counter` (UPSERT je Erhöhung)
+  und sind damit über PHP-FPM-, Worker- und Scheduler-Prozesse hinweg konsistent.
+- Für OpenTelemetry-Backends: `app:metrics:push` exportiert die Zähler als
+  OTLP/HTTP-JSON (kumulative Summen, `service.name=enterprise-ai-platform`) an
+  `OTEL_METRICS_URL` (optional `OTEL_METRICS_TOKEN`). Der Aufruf ist idempotent und
+  gehört in den Scheduler (z. B. minütlich).
+
+## OCR (gescannte PDFs)
+
+PDFs ohne Textebene werden bei der Indizierung automatisch per OCR gelesen
+(`tesseract` mit `OCR_LANGUAGE`, Standard `deu+eng`, gerastert mit `pdftoppm`
+bei `OCR_DPI`, maximal `OCR_MAX_PAGES` Seiten). Beide Binaries sind im
+Docker-Image enthalten. Mit `APP_OCR_ENABLED=0` oder fehlenden Binaries
+verhält sich die Indizierung wie zuvor: klarer Fehler statt stiller Auslassung.
+Dokumente, deren Text aus OCR stammt, sind in der Oberfläche entsprechend markiert.
+
 ## Wartung
 
 `app:maintenance` (Scheduler, täglich) löscht Unterhaltungen außerhalb der Aufbewahrungsfrist des Mandanten, abgelaufene Einladungs-/Reset-Tokens und abgelaufene Sitzungen. Das Audit-Protokoll wird **nicht** gelöscht (append-only). Exportieren Sie es bei Bedarf über *Administration → Audit-Log → CSV exportieren* zur Archivierung.
 
 Nach dem Wechsel des Embedding-Modells einer Wissensdatenbank: *Neu indizieren* in der Wissensdatenbank oder `app:knowledge:reindex <mandanten-kürzel>` für alle Dokumente eines Mandanten.
+
+`app:vector:ensure-indexes [--min-chunks=500]` (Scheduler, z. B. stündlich) erzeugt
+HNSW-Indizes (ANN) für alle Embedding-Dimensionen ab der Chunk-Schwelle und berichtet
+den Stand je Dimension. Unterhalb der Schwelle bleibt die exakte Suche aktiv — sie ist
+dort schneller. Die Suche nutzt den Index automatisch, sobald er existiert.
 
 ## Lokale Modelle (Ollama, vLLM)
 

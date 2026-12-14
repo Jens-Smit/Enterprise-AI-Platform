@@ -12,7 +12,8 @@ use Symfony\Component\HttpClient\Response\MockResponse;
  * used in the test environment instead of the real network. The application code under test
  * (Symfony AI bridges, LlmGateway, tool loop) runs unchanged; only the HTTP transport is replaced.
  *
- * Behaviour of /chat/completions:
+ * Behaviour of /chat/completions (buffered and streaming alike — streaming is the
+ * production code path, so the mock answers "stream": true with SSE chunks):
  *  - "[tool:<name> <json>]" in the last user message → returns a tool call if the tool was offered
  *  - "[fail]" in the last user message → HTTP 500 whose body echoes the Authorization header
  *    (to verify that API keys are redacted from error messages)
@@ -61,18 +62,67 @@ final class MockLlmHttpClient extends MockHttpClient
         $last = [] !== $messages ? $messages[array_key_last($messages)] : [];
         $lastContent = \is_string($last['content'] ?? null) ? $last['content'] : json_encode($last['content'] ?? '');
         $offered = array_map(static fn (array $t): string => (string) ($t['function']['name'] ?? ''), \is_array($body['tools'] ?? null) ? $body['tools'] : []);
+        $streaming = (bool) ($body['stream'] ?? false);
 
         if ('user' === ($last['role'] ?? null) && str_contains((string) $lastContent, '[fail]')) {
             return new MockResponse(json_encode(['error' => ['message' => 'Upstream failure for key '.($headers['authorization'] ?? '-')]], \JSON_THROW_ON_ERROR), ['http_code' => 500, 'response_headers' => ['content-type' => 'application/json']]);
         }
         if ('user' === ($last['role'] ?? null) && preg_match('/\[tool:([\w.\-]+)(?:\s+(\{.*\}))?\]/s', (string) $lastContent, $m) && \in_array($m[1], $offered, true)) {
-            return self::json(self::completion($body, null, [['id' => 'call_'.\count($recorder->requests), 'type' => 'function', 'function' => ['name' => $m[1], 'arguments' => $m[2] ?? '{}']]]));
+            $toolCall = ['id' => 'call_'.\count($recorder->requests), 'type' => 'function', 'function' => ['name' => $m[1], 'arguments' => $m[2] ?? '{}']];
+
+            return $streaming
+                ? self::sse($body, null, [$toolCall])
+                : self::json(self::completion($body, null, [$toolCall]));
         }
         if ('tool' === ($last['role'] ?? null)) {
-            return self::json(self::completion($body, 'Werkzeugergebnis: '.mb_substr((string) $lastContent, 0, 500)));
+            $content = 'Werkzeugergebnis: '.mb_substr((string) $lastContent, 0, 500);
+
+            return $streaming ? self::sse($body, $content) : self::json(self::completion($body, $content));
         }
 
-        return self::json(self::completion($body, 'Antwort: '.mb_substr((string) $lastContent, 0, 500)));
+        $content = 'Antwort: '.mb_substr((string) $lastContent, 0, 500);
+
+        return $streaming ? self::sse($body, $content) : self::json(self::completion($body, $content));
+    }
+
+    /**
+     * OpenAI-style SSE body: content/tool-call chunks, a finish chunk carrying usage, [DONE].
+     *
+     * @param array<string, mixed>            $body
+     * @param list<array<string, mixed>>|null $toolCalls
+     */
+    private static function sse(array $body, ?string $content, ?array $toolCalls = null): MockResponse
+    {
+        $chunks = [];
+        if (null !== $toolCalls) {
+            foreach ($toolCalls as $i => $call) {
+                $chunks[] = ['choices' => [['index' => 0, 'delta' => ['tool_calls' => [['index' => $i, 'id' => $call['id'], 'type' => 'function', 'function' => ['name' => $call['function']['name'], 'arguments' => $call['function']['arguments']]]]]]]];
+            }
+            $finishReason = 'tool_calls';
+        } else {
+            foreach (mb_str_split((string) $content, 8) ?: [''] as $piece) {
+                $chunks[] = ['choices' => [['index' => 0, 'delta' => ['content' => $piece]]]];
+            }
+            $finishReason = 'stop';
+        }
+        $chunks[] = ['choices' => [['index' => 0, 'delta' => [], 'finish_reason' => $finishReason]], 'usage' => ['prompt_tokens' => 100, 'completion_tokens' => 20, 'total_tokens' => 120]];
+
+        $events = [];
+        foreach ($chunks as $chunk) {
+            $chunk['id'] = 'cmpl-mock';
+            $chunk['object'] = 'chat.completion.chunk';
+            $chunk['created'] = time();
+            $chunk['model'] = $body['model'] ?? 'mock';
+            $events[] = 'data: '.json_encode($chunk, \JSON_THROW_ON_ERROR);
+        }
+        $events[] = 'data: [DONE]';
+        $bodyIterable = static function () use ($events): \Generator {
+            foreach ($events as $event) {
+                yield $event."\n\n";
+            }
+        };
+
+        return new MockResponse($bodyIterable(), ['http_code' => 200, 'response_headers' => ['content-type' => 'text/event-stream']]);
     }
 
     /**

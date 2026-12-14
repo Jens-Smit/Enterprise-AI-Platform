@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Knowledge\DocumentStorageInterface;
 use Doctrine\DBAL\Connection;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\Routing\Attribute\Route;
 
@@ -23,14 +23,14 @@ final class HealthController
     #[Route('/health/ready', name: 'app_health_ready', methods: ['GET'])]
     public function ready(
         Connection $connection,
-        #[Autowire('%app.storage_dir%')] string $storageDir,
+        DocumentStorageInterface $storage,
     ): JsonResponse {
         $checks = ['database' => false, 'storage' => false];
         try {
             $checks['database'] = 1 === (int) $connection->fetchOne('SELECT 1');
         } catch (\Throwable) {
         }
-        $checks['storage'] = is_dir($storageDir) && is_writable($storageDir);
+        $checks['storage'] = $storage->isHealthy();
         $ok = !\in_array(false, $checks, true);
 
         return new JsonResponse(['status' => $ok ? 'ok' : 'unavailable', 'checks' => $checks], $ok ? 200 : 503);

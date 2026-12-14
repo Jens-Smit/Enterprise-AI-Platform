@@ -53,6 +53,10 @@ Bei der Entwicklung haben die funktionalen Tests und ein manueller End-to-End-Du
 - **Externe Provider** verarbeiten die gesendeten Inhalte nach ihren eigenen Bedingungen. Die Kennzeichnung `allowPersonalData` ersetzt keinen Auftragsverarbeitungsvertrag.
 - **Schlüssel in Umgebungsvariablen** sind für Prozesse mit gleichem Benutzer lesbar. Schützen Sie `.env.docker` (Dateirechte 600, durch `init-env.sh` gesetzt) und Backups davon.
 - **Modellantworten können falsch sein.** Die Oberfläche zeigt Quellen an, damit Benutzer Aussagen prüfen können.
+- **PII-Vorabprüfung ist strukturell, nicht semantisch:** Die beim Indizieren laufende Erkennung (E-Mail, IBAN, Kreditkarten mit Prüfsummen, Telefon, SVNR, Steuernummer, IP) speichert nur Zähler je Kategorie und ersetzt keine Klassifikation. Falsch-negative sind möglich; Einstufung und Sichtbarkeit bleiben menschliche Entscheidungen.
+- **SSO (OIDC):** Redirect-Angriffe werden durch einmaligen state + nonce + PKCE verhindert; ID-Token werden gegen den JWKS verifiziert (RS256, Issuer/Audience/Ablauf/Nonce). Automatisch angelegte Konten bekommen die konfigurierte Standardrolle und kein nutzbares lokales Passwort; TOTP-Konten durchlaufen weiterhin 2FA.
+- **Metriken** enthalten ausschließlich Zähler (Aktionen, Token, Status) — keine Inhalte, Prompts oder Metadaten von Benutzern. Der Scrape-Endpunkt ist token-geschützt; ohne konfiguriertes Token antwortet er 404.
+- **S3-Objektspeicher:** Schlüssel bleiben server-generiert (`<mandant>/<uuid>.bin`), injizierte Schlüssel werden abgewiesen; Anfragen sind SigV4-signiert, Zugangsdaten kommen aus Umgebungsvariablen.
 ## Audit-Protokoll: Verfahren und Grenzen (1.0.1)
 
 **Hash-Verfahren:** Jeder Eintrag enthält SHA-256 über den kanonisch serialisierten Feldern des Eintrags

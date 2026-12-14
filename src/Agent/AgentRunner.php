@@ -14,6 +14,7 @@ use App\Tool\ToolContext;
 use App\Tool\ToolExecutor;
 use App\Tool\ToolRegistry;
 use Psr\Log\LoggerInterface;
+use Symfony\AI\Platform\Message\AssistantMessage;
 use Symfony\AI\Platform\Message\Message;
 use Symfony\AI\Platform\Message\MessageBag;
 use Symfony\AI\Platform\Message\MessageInterface;
@@ -23,6 +24,11 @@ use Symfony\Component\Uid\Uuid;
 /**
  * Executes one agent turn: permission-filtered retrieval, prompt assembly with
  * platform guardrails, and a bounded tool-calling loop.
+ *
+ * Both entry points share one code path: {@see self::runStream()} drives the model
+ * invocation with streamed text deltas and yields progress events;
+ * {@see self::run()} simply drains that stream and returns the final result, so
+ * streaming and non-streaming behaviour can never diverge.
  */
 class AgentRunner
 {
@@ -55,6 +61,25 @@ class AgentRunner
      */
     public function run(RuntimeAgent $agent, User $user, array $history, string $input, ?Conversation $conversation, int $depth = 0, bool $allowTools = true): RunResult
     {
+        $stream = $this->runStream($agent, $user, $history, $input, $conversation, $depth, $allowTools);
+        foreach ($stream as $_) {
+        }
+
+        return $stream->getReturn();
+    }
+
+    /**
+     * Streams one agent turn. Yields progress events as plain arrays:
+     *  - ['type' => 'delta', 'text' => string] for each answer token chunk
+     *  - ['type' => 'tool', 'tool' => string, 'status' => string, 'summary' => string]
+     * The generator returns the final {@see RunResult}; it must be fully consumed.
+     *
+     * @param list<MessageInterface> $history previous user/assistant messages (oldest first)
+     *
+     * @return \Generator<int, array<string, mixed>, null, RunResult>
+     */
+    public function runStream(RuntimeAgent $agent, User $user, array $history, string $input, ?Conversation $conversation, int $depth = 0, bool $allowTools = true): \Generator
+    {
         $sources = $this->retriever->retrieve($user, $agent->knowledgeBases, $input, $agent->retrievalTopK, $agent->agent);
         $messages = new MessageBag(Message::forSystem($this->systemPrompt($agent, $sources)), ...$history);
         $messages->add(Message::ofUser($input));
@@ -76,12 +101,16 @@ class AgentRunner
         $startedAt = hrtime(true);
         while (true) {
             $useTools = [] !== $definitions && $iterations < $agent->maxToolIterations;
-            $response = $this->gateway->chat($agent->model, $messages, $agent->temperature ?? $agent->model->getDefaultTemperature(), $agent->maxOutputTokens ?? $agent->model->getMaxOutputTokens(), $useTools ? $definitions : []);
-            $prompt += $response->promptTokens;
-            $completion += $response->completionTokens;
+            $response = $this->gateway->chatStream($agent->model, $messages, $agent->temperature ?? $agent->model->getDefaultTemperature(), $agent->maxOutputTokens ?? $agent->model->getMaxOutputTokens(), $useTools ? $definitions : []);
+            foreach ($response->deltas() as $delta) {
+                yield ['type' => 'delta', 'text' => $delta];
+            }
+            $prompt += $response->promptTokens();
+            $completion += $response->completionTokens();
 
-            if (!$response->hasToolCalls() || !$useTools) {
-                $text = trim($response->text);
+            $calls = $response->toolCalls();
+            if ([] === $calls || !$useTools) {
+                $text = trim($response->text());
                 if ('' === $text) {
                     $text = 'Das Modell hat keine Antwort geliefert.';
                 }
@@ -92,17 +121,18 @@ class AgentRunner
             }
 
             ++$iterations;
-            $toolCalls += \count($response->toolCalls);
+            $toolCalls += \count($calls);
             if ($toolCalls > self::MAX_TOOL_CALLS_PER_RUN) {
                 $durationMs = (int) ((hrtime(true) - $startedAt) / 1_000_000);
                 $this->logger->error('Agent run aborted: tool call limit exceeded.', $this->runContext($executionId, $agent, $user, $durationMs, $prompt, $completion, $toolCalls, $iterations));
 
                 throw new LlmException(\sprintf('Der Agentenlauf wurde abgebrochen: mehr als %d Werkzeug-Aufrufe in einer Antwort.', self::MAX_TOOL_CALLS_PER_RUN), false);
             }
-            $messages->add(Message::ofAssistant(...$response->rawParts));
-            foreach ($response->toolCalls as $call) {
+            $messages->add(new AssistantMessage(...$response->contentParts()));
+            foreach ($calls as $call) {
                 $result = $this->executor->execute($context, $call);
                 $activity[] = ['tool' => $call->getName(), 'status' => $result->status->value, 'summary' => (string) ($result->summary ?? '')];
+                yield ['type' => 'tool', 'tool' => $call->getName(), 'status' => $result->status->value, 'summary' => (string) ($result->summary ?? '')];
                 foreach ($result->sources as $chunk) {
                     $sources[] = $chunk;
                 }

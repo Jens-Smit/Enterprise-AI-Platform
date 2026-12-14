@@ -15,6 +15,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\Routing\Attribute\Route;
 
@@ -113,6 +114,75 @@ final class ChatController extends AbstractAppController
         }
 
         return $this->redirectToRoute('app_chat_show', ['id' => $conversation->getId(), '_fragment' => 'ende']);
+    }
+
+    /**
+     * Server-Sent-Events variant of {@see self::send()}: streams the answer tokens while
+     * the agent is generating. Events: "delta" (text chunk), "tool" (tool activity) and
+     * "done" (final message html; the streamed bubble is replaced by it). Validation and
+     * transport errors are reported as "error".
+     */
+    #[Route('/{id}/stream', name: 'app_chat_stream', methods: ['POST'])]
+    public function streamMessage(
+        Request $request,
+        string $id,
+        #[Autowire(service: 'limiter.chat_message')] RateLimiterFactory $chatMessageLimiter,
+    ): Response {
+        $conversation = $this->ownConversation($id);
+        $this->requireCsrf($request, 'chat_send');
+
+        $limit = $chatMessageLimiter->create($this->member()->getId()->toRfc4122())->consume();
+        if (!$limit->isAccepted()) {
+            return new JsonResponse(['error' => 'Zu viele Nachrichten in kurzer Zeit. Bitte warten Sie einen Moment.'], 429);
+        }
+        if (!$this->isWritable($conversation)) {
+            return new JsonResponse(['error' => 'Sie können diesen Agenten derzeit nicht verwenden.'], 422);
+        }
+
+        $message = (string) $request->request->get('message');
+        $send = function () use ($conversation, $message): \Generator {
+            return $this->chat->sendStream($conversation, $this->member(), $message);
+        };
+        $render = fn (array $messages): string => $this->renderView('chat/_messages.html.twig', ['messages' => $messages]);
+        $emit = static function (string $event, array $data): void {
+            echo 'event: '.$event."\n".'data: '.json_encode($data, \JSON_UNESCAPED_UNICODE | \JSON_THROW_ON_ERROR)."\n\n";
+            if (ob_get_length() > 0) {
+                @ob_flush();
+            }
+            flush();
+        };
+
+        return new StreamedResponse(static function () use ($send, $render, $emit): void {
+            $events = 0;
+            try {
+                $stream = $send();
+                foreach ($stream as $event) {
+                    if ('delta' === $event['type']) {
+                        $emit('delta', ['text' => $event['text']]);
+                        ++$events;
+                    } elseif ('tool' === $event['type']) {
+                        $emit('tool', ['tool' => $event['tool'], 'status' => $event['status']]);
+                    }
+                }
+                $result = $stream->getReturn();
+            } catch (\DomainException|\InvalidArgumentException $e) {
+                $emit('error', ['message' => $e->getMessage()]);
+
+                return;
+            }
+
+            // Only the final message: the user message is rendered client-side while
+            // the request is still in flight, so it never appears twice.
+            $emit('done', [
+                'html' => $render([$result]),
+                'role' => $result->getRole()->value,
+                'deltas' => $events,
+            ]);
+        }, 200, [
+            'Content-Type' => 'text/event-stream',
+            'Cache-Control' => 'no-cache',
+            'X-Accel-Buffering' => 'no',
+        ]);
     }
 
     #[Route('/{id}/delete', name: 'app_chat_delete', methods: ['POST'])]

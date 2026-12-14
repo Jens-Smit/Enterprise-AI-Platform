@@ -7,13 +7,14 @@ namespace App\Knowledge;
 use App\Ai\LlmGateway;
 use App\Ai\ProviderPolicy;
 use App\Entity\Document;
+use App\Metrics\MetricsRegistry;
 use App\Service\UsageRecorder;
 use Doctrine\ORM\EntityManagerInterface;
 
 class DocumentIndexer
 {
     public function __construct(
-        private readonly FileStorage $storage,
+        private readonly DocumentStorageInterface $storage,
         private readonly TextExtractor $extractor,
         private readonly TextChunker $chunker,
         private readonly ChunkStore $chunks,
@@ -21,6 +22,9 @@ class DocumentIndexer
         private readonly UsageRecorder $usage,
         private readonly EntityManagerInterface $em,
         private readonly ProviderPolicy $providerPolicy,
+        private readonly MetricsRegistry $metrics,
+        private readonly OcrService $ocr,
+        private readonly PiiDetector $pii,
     ) {
     }
 
@@ -35,9 +39,22 @@ class DocumentIndexer
         $this->em->flush();
 
         try {
-            $text = $this->loadText($document);
+            try {
+                $text = $this->loadText($document);
+            } catch (\RuntimeException $e) {
+                // Unreadable or textless PDF: OCR is the last chance before failing.
+                $text = $this->recognize($document) ?? throw $e;
+            }
             if ('' === $text) {
-                throw new \RuntimeException('Das Dokument enthält keinen extrahierbaren Text (z. B. gescanntes PDF ohne Texterkennung).');
+                // Scanned PDF without a text layer: fall back to OCR instead of failing.
+                $text = $this->recognize($document) ?? '';
+            }
+            if ('' === $text) {
+                throw new \RuntimeException('Das Dokument enthält keinen lesbaren Text: Es gibt keine Textebene und die Texterkennung (OCR) war nicht verfügbar oder lieferte kein Ergebnis.');
+            }
+            $document->setPiiFindings($this->pii->detect($text));
+            foreach ($document->getPiiFindings() ?? [] as $finding) {
+                $this->metrics->increment('pii_findings_total', ['category' => $finding['category']], $finding['count']);
             }
             $pieces = $this->chunker->chunk($text);
             $model = $document->getKnowledgeBase()->getEmbeddingModel();
@@ -68,9 +85,11 @@ class DocumentIndexer
                 $document->setContent($text);
             }
             $document->markIndexed(\count($rows));
+            $this->metrics->increment('documents_indexed_total', ['status' => 'indexed']);
         } catch (\Throwable $e) {
             $this->chunks->deleteForDocument($document);
             $document->markFailed($e->getMessage());
+            $this->metrics->increment('documents_indexed_total', ['status' => 'failed']);
         }
         $this->em->flush();
     }
@@ -82,5 +101,24 @@ class DocumentIndexer
         }
 
         return $this->extractor->normalize((string) $document->getContent());
+    }
+
+    /**
+     * Runs OCR on the stored PDF and remembers the outcome on the document.
+     * Returns null when OCR is unavailable or yields nothing.
+     */
+    private function recognize(Document $document): ?string
+    {
+        if (null === $document->getStoragePath() || 'application/pdf' !== $document->getMimeType()) {
+            return null;
+        }
+        $result = $this->ocr->recognizePdf($this->storage->read($document->getStoragePath()));
+        if (null === $result || '' === $result['text']) {
+            return null;
+        }
+        $document->markOcrUsed();
+        $this->metrics->increment('ocr_pages_total', [], $result['pages']);
+
+        return $this->extractor->normalize($result['text']);
     }
 }

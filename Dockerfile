@@ -12,7 +12,7 @@ FROM php:${PHP_VERSION}-fpm-bookworm AS php-base
 
 RUN set -eux; \
     apt-get update; \
-    apt-get install -y --no-install-recommends libpq5 libpq-dev libzip4 libzip-dev libicu72 libicu-dev unzip; \
+    apt-get install -y --no-install-recommends libpq5 libpq-dev libzip4 libzip-dev libicu72 libicu-dev unzip tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng poppler-utils; \
     docker-php-ext-install -j"$(nproc)" pdo_pgsql zip intl; \
     # OPcache is built into PHP >= 8.5; older versions need the extension.
     php -m | grep -qi '^Zend OPcache$' || docker-php-ext-install opcache; \

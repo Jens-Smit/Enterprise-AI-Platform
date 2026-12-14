@@ -20,6 +20,7 @@ use Symfony\AI\Platform\Message\MessageBag;
 use Symfony\AI\Platform\PlatformOptions;
 use Symfony\AI\Platform\Result\MultiPartResult;
 use Symfony\AI\Platform\Result\ResultInterface;
+use Symfony\AI\Platform\Result\StreamResult;
 use Symfony\AI\Platform\Result\TextResult;
 use Symfony\AI\Platform\Result\ToolCallResult;
 use Symfony\AI\Platform\Result\VectorResult;
@@ -49,24 +50,7 @@ class LlmGateway
      */
     public function chat(LlmModel $model, MessageBag $messages, ?float $temperature = null, ?int $maxTokens = null, array $tools = []): ChatResponse
     {
-        $this->assertUsable($model, ModelKind::Chat);
-        if ([] !== $tools && !$this->platforms->supportsToolCalling($model)) {
-            throw new LlmException(\sprintf('Das Modell "%s" unterstützt keine Werkzeug-Aufrufe. Bitte die Modellkonfiguration prüfen.', $model->getLabel()));
-        }
-        $options = [];
-        if (null !== $temperature) {
-            $options['temperature'] = $temperature;
-        }
-        if (null !== $maxTokens) {
-            if (ProviderType::Ollama === $model->getProvider()->getType()) {
-                $options['num_predict'] = $maxTokens;
-            } else {
-                $options[PlatformOptions::MAX_OUTPUT_TOKENS] = $maxTokens;
-            }
-        }
-        if ([] !== $tools) {
-            $options['tools'] = $tools;
-        }
+        $options = $this->chatOptions($model, $temperature, $maxTokens, $tools);
 
         return $this->guard($model->getProvider(), function () use ($model, $messages, $options): ChatResponse {
             $result = $this->platforms->create($model->getProvider())->invoke(self::modelName($model), $messages, $options)->getResult();
@@ -98,6 +82,34 @@ class LlmGateway
 
             return new ChatResponse($text, array_values($toolCalls), $prompt, $completion, $parts);
         });
+    }
+
+    /**
+     * Same invocation as {@see self::chat()}, but the answer tokens are streamed from the
+     * provider (Symfony AI "stream" option). The HTTP request starts when the returned
+     * response is first iterated; provider failures are raised as {@see LlmException}
+     * during that iteration, never inside the constructor. Tool calls and token usage
+     * are available once the deltas have been consumed, so the bounded tool loop,
+     * budgets and usage accounting work exactly like in the non-streaming path.
+     *
+     * @param list<Tool> $tools
+     */
+    public function chatStream(LlmModel $model, MessageBag $messages, ?float $temperature = null, ?int $maxTokens = null, array $tools = []): StreamedChatResponse
+    {
+        $options = $this->chatOptions($model, $temperature, $maxTokens, $tools);
+        $options['stream'] = true;
+
+        $provider = $model->getProvider();
+        $mapError = fn (\Throwable $e): \Throwable => $this->guard($provider, static fn () => throw $e);
+
+        return new StreamedChatResponse(function () use ($model, $messages, $options): StreamResult {
+            $result = $this->guard($model->getProvider(), fn () => $this->platforms->create($model->getProvider())->invoke(self::modelName($model), $messages, $options)->getResult());
+            if (!$result instanceof StreamResult) {
+                throw new LlmException(\sprintf('Das Modell "%s" unterstützt kein Streaming. Bitte die Modellkonfiguration prüfen.', $model->getLabel()));
+            }
+
+            return $result;
+        }, $mapError);
     }
 
     /**
@@ -133,6 +145,35 @@ class LlmGateway
         $response = $this->chat($model, new MessageBag(\Symfony\AI\Platform\Message\Message::ofUser('Antworte nur mit dem Wort OK.')), 0.0, 16);
 
         return \sprintf('Verbindung erfolgreich. Antwort des Modells: "%s"', mb_substr(trim($response->text), 0, 80));
+    }
+
+    /**
+     * @param list<Tool> $tools
+     *
+     * @return array<string, mixed>
+     */
+    private function chatOptions(LlmModel $model, ?float $temperature, ?int $maxTokens, array $tools): array
+    {
+        $this->assertUsable($model, ModelKind::Chat);
+        if ([] !== $tools && !$this->platforms->supportsToolCalling($model)) {
+            throw new LlmException(\sprintf('Das Modell "%s" unterstützt keine Werkzeug-Aufrufe. Bitte die Modellkonfiguration prüfen.', $model->getLabel()));
+        }
+        $options = [];
+        if (null !== $temperature) {
+            $options['temperature'] = $temperature;
+        }
+        if (null !== $maxTokens) {
+            if (ProviderType::Ollama === $model->getProvider()->getType()) {
+                $options['num_predict'] = $maxTokens;
+            } else {
+                $options[PlatformOptions::MAX_OUTPUT_TOKENS] = $maxTokens;
+            }
+        }
+        if ([] !== $tools) {
+            $options['tools'] = $tools;
+        }
+
+        return $options;
     }
 
     /**

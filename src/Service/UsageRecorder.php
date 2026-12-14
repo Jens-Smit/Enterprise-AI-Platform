@@ -9,12 +9,15 @@ use App\Entity\LlmModel;
 use App\Entity\Tenant;
 use App\Entity\UsageRecord;
 use App\Entity\User;
+use App\Metrics\MetricsRegistry;
 use Doctrine\ORM\EntityManagerInterface;
 
 class UsageRecorder
 {
-    public function __construct(private readonly EntityManagerInterface $em)
-    {
+    public function __construct(
+        private readonly EntityManagerInterface $em,
+        private readonly MetricsRegistry $metrics,
+    ) {
     }
 
     public function record(Tenant $tenant, ?User $user, ?Agent $agent, LlmModel $model, string $purpose, int $promptTokens, int $completionTokens): UsageRecord
@@ -32,6 +35,8 @@ class UsageRecorder
         );
         $this->em->persist($record);
         $this->em->flush();
+        $this->metrics->increment('llm_tokens_total', ['purpose' => $purpose, 'direction' => 'prompt'], $promptTokens);
+        $this->metrics->increment('llm_tokens_total', ['purpose' => $purpose, 'direction' => 'completion'], $completionTokens);
 
         return $record;
     }

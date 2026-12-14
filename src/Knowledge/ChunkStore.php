@@ -18,8 +18,13 @@ use Symfony\Component\Uid\Uuid;
  */
 class ChunkStore
 {
-    public function __construct(private readonly Connection $connection)
-    {
+    /** @var array<int, bool> ANN index availability per dimension, cached for the request */
+    private array $annIndex = [];
+
+    public function __construct(
+        private readonly Connection $connection,
+        private readonly VectorIndexService $vectorIndex,
+    ) {
     }
 
     /**
@@ -65,7 +70,14 @@ class ChunkStore
         if ([] === $knowledgeBaseIds || [] === $queryVector) {
             return [];
         }
-        $sql = $this->baseSelect('(c.embedding <=> CAST(:q AS vector))').'
+        $dims = \count($queryVector);
+        // With an ANN index for this dimension the ORDER BY uses the same expression
+        // the index is built on (otherwise the planner could not use it); without one,
+        // the exact sequential distance scan runs as before.
+        $distance = $this->hasAnnIndex($dims)
+            ? '(c.embedding::vector(:dims)) <=> CAST(:q AS vector(:dims))'
+            : '(c.embedding <=> CAST(:q AS vector))';
+        $sql = $this->baseSelect($distance).'
             AND c.embedding IS NOT NULL AND c.embedding_dims = :dims
             ORDER BY score ASC LIMIT :limit';
 
@@ -74,9 +86,14 @@ class ChunkStore
             'kbs' => self::uuidArray($knowledgeBaseIds),
             'scope' => self::uuidArray($membershipScope),
             'q' => self::vectorLiteral($queryVector),
-            'dims' => \count($queryVector),
+            'dims' => $dims,
             'limit' => $limit,
         ]);
+    }
+
+    private function hasAnnIndex(int $dims): bool
+    {
+        return $this->annIndex[$dims] ??= $this->vectorIndex->hasIndex($dims);
     }
 
     /**

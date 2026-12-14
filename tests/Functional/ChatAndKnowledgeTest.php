@@ -188,4 +188,125 @@ final class ChatAndKnowledgeTest extends FunctionalTestCase
         @unlink($exe);
         @unlink($txt);
     }
+
+    public function testStreamedAnswerIsDeliveredAsServerSentEvents(): void
+    {
+        $models = $this->fx->provider();
+        $kb = $this->fx->knowledgeBase('Handbuch', $models['embedding']);
+        $this->fx->document($kb, 'Urlaub', 'Mitarbeitende haben 30 Tage Urlaub pro Jahr.');
+        $agent = $this->fx->publish($this->fx->agent('HR', $models['chat'], [], [$kb]));
+        $employee = $this->fx->user('Lea', $this->fx->root);
+
+        $this->loginAs($employee);
+        $crawler = $this->client->request('GET', '/chat');
+        $this->client->submit($crawler->filter('form[action="/chat/start/'.$agent->getId().'"]')->form());
+        $this->client->followRedirect();
+        $form = $this->client->getCrawler()->filter('form[action$="/messages"]')->form(['message' => 'Wie viel Urlaub habe ich?']);
+
+        $url = (string) preg_replace('#/messages$#', '/stream', $form->getUri());
+        $this->client->request('POST', $url, $form->getValues(), [], ['HTTP_ACCEPT' => 'text/event-stream']);
+        self::assertStatus(200);
+        $response = $this->client->getResponse();
+        self::assertStringContainsString('text/event-stream', (string) $response->headers->get('Content-Type'));
+        // The kernel browser executes the streamed callback and buffers its output.
+        $body = (string) $this->client->getInternalResponse()->getContent();
+
+        self::assertStringContainsString('event: delta', $body, 'token deltas streamed');
+        $events = $this->parseSse($body);
+        $deltas = implode('', array_map(static fn (array $e): string => $e['data']['text'] ?? '', array_filter($events, static fn (array $e): bool => 'delta' === $e['event'])));
+        self::assertSame('Antwort: Wie viel Urlaub habe ich?', $deltas, 'deltas concatenate to the full answer');
+        self::assertStringContainsString('event: done', $body, 'final html event present');
+        self::assertSame('assistant', $this->sseEvent($events, 'done')['data']['role']);
+        self::assertStringContainsString('Urlaub', $this->sseEvent($events, 'done')['data']['html'], 'final html carries sources');
+
+        // The streamed answer is persisted exactly once, with sources and token usage.
+        $messages = $this->em()->getRepository(\App\Entity\ChatMessage::class)->findBy(['conversation' => $this->em()->getRepository(\App\Entity\Conversation::class)->findOneBy([])]);
+        $assistant = array_values(array_filter($messages, static fn (\App\Entity\ChatMessage $m): bool => MessageRole::Assistant === $m->getRole()))[0] ?? null;
+        self::assertNotNull($assistant, 'assistant answer persisted');
+        self::assertSame('Antwort: Wie viel Urlaub habe ich?', $assistant->getContent());
+        self::assertNotSame([], $assistant->getSources(), 'sources attached');
+        self::assertSame(100, $assistant->getPromptTokens());
+        self::assertSame(20, $assistant->getCompletionTokens());
+    }
+
+    /**
+     * @return list<array{event: string, data: array<string, mixed>}>
+     */
+    private function parseSse(string $body): array
+    {
+        $events = [];
+        foreach (preg_split('/\n\n/', $body) ?: [] as $block) {
+            $event = 'message';
+            $data = '';
+            foreach (preg_split('/\n/', $block) ?: [] as $line) {
+                if (str_starts_with($line, 'event:')) {
+                    $event = trim(substr($line, 6));
+                } elseif (str_starts_with($line, 'data:')) {
+                    $data .= trim(substr($line, 5));
+                }
+            }
+            if ('' !== $data) {
+                $events[] = ['event' => $event, 'data' => json_decode($data, true, 512, \JSON_THROW_ON_ERROR)];
+            }
+        }
+
+        return $events;
+    }
+
+    /**
+     * @param list<array{event: string, data: array<string, mixed>}> $events
+     *
+     * @return array{event: string, data: array<string, mixed>}
+     */
+    private function sseEvent(array $events, string $name): array
+    {
+        foreach ($events as $event) {
+            if ($event['event'] === $name) {
+                return $event;
+            }
+        }
+
+        self::fail('SSE event "'.$name.'" not found.');
+    }
+
+    public function testStreamedToolCallExecutesToolsAndStreamsFinalAnswer(): void
+    {
+        $models = $this->fx->provider();
+        $kb = $this->fx->knowledgeBase('FAQ', $models['embedding']);
+        $agent = $this->fx->publish($this->fx->agent('A', $models['chat'], ['propose_knowledge'], [$kb]));
+        $employee = $this->fx->user('Tim', $this->fx->root);
+
+        $this->loginAs($employee);
+        $crawler = $this->client->request('GET', '/chat');
+        $this->client->submit($crawler->filter('form[action="/chat/start/'.$agent->getId().'"]')->form());
+        $this->client->followRedirect();
+        $form = $this->client->getCrawler()->filter('form[action$="/messages"]')->form(['message' => 'Merk dir das [tool:propose_knowledge {"knowledge_base":"FAQ","title":"Neu","content":"Inhalt","category":"general"}]']);
+
+        $url = (string) preg_replace('#/messages$#', '/stream', $form->getUri());
+        $this->client->request('POST', $url, $form->getValues(), [], ['HTTP_ACCEPT' => 'text/event-stream']);
+        self::assertStatus(200);
+        $body = (string) $this->client->getInternalResponse()->getContent();
+
+        self::assertStringContainsString('event: tool', $body, 'tool activity streamed');
+        self::assertStringContainsString('event: done', $body);
+        self::assertStringContainsString('Werkzeugergebnis:', $body, 'second turn streamed after tool execution');
+        self::assertNotEmpty($this->em()->getRepository(ToolExecution::class)->findAll(), 'tool execution persisted');
+    }
+
+    public function testStreamRequiresCsrfToken(): void
+    {
+        $models = $this->fx->provider();
+        $agent = $this->fx->publish($this->fx->agent('A', $models['chat']));
+        $employee = $this->fx->user('Nina', $this->fx->root);
+
+        $this->loginAs($employee);
+        $crawler = $this->client->request('GET', '/chat');
+        $this->client->submit($crawler->filter('form[action="/chat/start/'.$agent->getId().'"]')->form());
+        $this->client->followRedirect();
+        $action = (string) $this->client->getCrawler()->filter('form[action$="/messages"]')->attr('action');
+        $id = (string) preg_replace('#^.*?/chat/#', '', (string) preg_replace('#/messages$#', '', $action));
+
+        $this->client->request('POST', '/chat/'.$id.'/stream', ['message' => 'Hallo', '_token' => 'invalid'], [], ['HTTP_ACCEPT' => 'text/event-stream']);
+        self::assertStatus(403);
+    }
 }

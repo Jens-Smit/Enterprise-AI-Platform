@@ -1,6 +1,43 @@
 parameters:
     app.storage_dir: '%env(resolve:APP_STORAGE_DIR)%'
+    # Defaults as container parameters, so unset environment variables resolve to
+    # '' / 'local' instead of EnvNotFoundException (S3 is validated lazily).
+    app.storage_driver_default: 'local'
+    app.s3_empty: ''
+    app.storage_driver: '%env(default:app.storage_driver_default:APP_STORAGE_DRIVER)%'
+    app.s3_endpoint: '%env(default:app.s3_empty:S3_ENDPOINT)%'
+    app.s3_bucket: '%env(default:app.s3_empty:S3_BUCKET)%'
+    app.s3_region: '%env(default:app.s3_empty:S3_REGION)%'
+    app.s3_access_key_id: '%env(default:app.s3_empty:S3_ACCESS_KEY_ID)%'
+    app.s3_secret_access_key: '%env(default:app.s3_empty:S3_SECRET_ACCESS_KEY)%'
+    app.metrics_token_empty: ''
+    app.otel_empty: ''
+    app.otel_metrics_url: '%env(default:app.otel_empty:OTEL_METRICS_URL)%'
+    app.otel_metrics_token: '%env(default:app.otel_empty:OTEL_METRICS_TOKEN)%'
+    app.oidc_empty: ''
+    app.oidc_enabled: '%env(default:app.oidc_disabled:OIDC_ENABLED)%'
+    app.oidc_disabled: false
+    app.oidc_client_id: '%env(default:app.oidc_empty:OIDC_CLIENT_ID)%'
+    app.oidc_client_secret: '%env(default:app.oidc_empty:OIDC_CLIENT_SECRET)%'
+    app.oidc_discovery_url: '%env(default:app.oidc_empty:OIDC_DISCOVERY_URL)%'
+    app.oidc_scopes: '%env(default:app.oidc_scopes_default:OIDC_SCOPES)%'
+    app.oidc_scopes_default: 'openid profile email'
+    app.oidc_provision_tenant: '%env(default:app.oidc_empty:OIDC_PROVISION_TENANT)%'
+    app.oidc_provision_role: '%env(default:app.oidc_provision_role_default:OIDC_PROVISION_ROLE)%'
+    app.oidc_provision_role_default: 'Mitarbeiter'
     app.upload_max_bytes: '%env(int:APP_UPLOAD_MAX_BYTES)%'
+    app.ocr_enabled: '%env(default:app.ocr_enabled_default:APP_OCR_ENABLED)%'
+    app.ocr_enabled_default: true
+    app.ocr_pdftoppm_bin: '%env(default:app.ocr_pdftoppm_default:OCR_PDFTOPPM_BIN)%'
+    app.ocr_pdftoppm_default: 'pdftoppm'
+    app.ocr_tesseract_bin: '%env(default:app.ocr_tesseract_default:OCR_TESSERACT_BIN)%'
+    app.ocr_tesseract_default: 'tesseract'
+    app.ocr_language: '%env(default:app.ocr_language_default:OCR_LANGUAGE)%'
+    app.ocr_language_default: 'deu+eng'
+    app.ocr_max_pages: '%env(default:app.ocr_max_pages_default:APP_OCR_MAX_PAGES)%'
+    app.ocr_max_pages_default: 25
+    app.ocr_dpi: '%env(default:app.ocr_dpi_default:APP_OCR_DPI)%'
+    app.ocr_dpi_default: 200
     # Secure default: missing, empty or invalid values resolve to "false" (SSRF protection stays on).
     app.provider_allow_private_networks: '%env(default:false:bool:APP_PROVIDER_ALLOW_PRIVATE_NETWORKS)%'
 
@@ -27,6 +64,31 @@ services:
         arguments:
             $tools: !tagged_iterator app.tool
 
+    App\Knowledge\S3Storage:
+        arguments:
+            $endpoint: '%app.s3_endpoint%'
+            $bucket: '%app.s3_bucket%'
+            $region: '%app.s3_region%'
+            $accessKeyId: '%app.s3_access_key_id%'
+            $secretAccessKey: '%app.s3_secret_access_key%'
+
+    App\Knowledge\StorageSelector:
+        arguments:
+            $driver: '%app.storage_driver%'
+
+    App\Knowledge\DocumentStorageInterface:
+        factory: ['@App\Knowledge\StorageSelector', 'select']
+
+    App\Security\Oidc\OidcClient:
+        arguments:
+            $httpClient: '@http_client'
+            $cache: '@cache.app'
+
+    App\Metrics\MetricsOtlpExporter:
+        arguments:
+            $endpoint: '%app.otel_metrics_url%'
+            $token: '%app.otel_metrics_token%'
+
     Symfony\Component\HttpFoundation\Session\Storage\Handler\PdoSessionHandler:
         arguments:
             - '%env(DATABASE_URL)%'
@@ -40,6 +102,19 @@ when@test:
             public: true
         App\Tests\Support\MockLlmHttpClient:
             public: true
+        App\Tests\Support\MockOidpHttpClient:
+            public: true
+        App\Knowledge\StorageSelector:
+            public: true
+            arguments:
+                $driver: '%app.storage_driver%'
+        App\Knowledge\DocumentStorageInterface:
+            public: true
+            factory: ['@App\Knowledge\StorageSelector', 'select']
+        App\Security\Oidc\OidcClient:
+            arguments:
+                $httpClient: '@App\Tests\Support\MockOidpHttpClient'
+                $cache: '@cache.app'
         App\Ai\ProviderHttpClientFactory:
             arguments:
                 $httpClient: '@App\Tests\Support\MockLlmHttpClient'

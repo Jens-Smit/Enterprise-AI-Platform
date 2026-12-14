@@ -17,6 +17,12 @@
         <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
         <button class="btn btn-primary w-full" type="submit">Anmelden</button>
     </form>
+    {% if oidcEnabled %}
+        <div class="my-4 flex items-center gap-3 text-xs text-slate-400">
+            <span class="h-px flex-1 bg-slate-200"></span>oder<span class="h-px flex-1 bg-slate-200"></span>
+        </div>
+        <a class="btn w-full" href="{{ path('app_oidc_login') }}">Mit Single Sign-On (SSO) anmelden</a>
+    {% endif %}
 {% endblock %}
 {% block below %}
     <p class="mt-4 text-center text-sm"><a href="{{ path('app_password_forgot') }}">Passwort vergessen?</a></p>

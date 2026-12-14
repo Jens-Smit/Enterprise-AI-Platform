@@ -68,6 +68,18 @@ class Document implements TenantOwnedInterface
     #[ORM\Column]
     private int $chunkCount = 0;
 
+    /** True when the text came from OCR because the PDF had no text layer. */
+    #[ORM\Column(nullable: true)]
+    private ?bool $ocrUsed = null;
+
+    /**
+     * Personal data pre-screening: counts per category (never the values).
+     *
+     * @var list<array{category: string, count: int}>|null
+     */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $piiFindings = null;
+
     #[ORM\Column]
     private int $version = 1;
 
@@ -193,6 +205,28 @@ class Document implements TenantOwnedInterface
     {
         $this->status = DocumentStatus::Indexing;
         $this->errorMessage = null;
+    }
+
+    public function getOcrUsed(): ?bool
+    {
+        return $this->ocrUsed;
+    }
+
+    public function markOcrUsed(): void
+    {
+        $this->ocrUsed = true;
+    }
+
+    /** @return list<array{category: string, count: int}>|null */
+    public function getPiiFindings(): ?array
+    {
+        return $this->piiFindings;
+    }
+
+    /** @param list<array{category: string, count: int}> $findings */
+    public function setPiiFindings(array $findings): void
+    {
+        $this->piiFindings = [] === $findings ? null : $findings;
     }
 
     public function markIndexed(int $chunkCount): void

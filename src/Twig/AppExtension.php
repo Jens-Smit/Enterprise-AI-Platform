@@ -33,6 +33,7 @@ final class AppExtension extends AbstractExtension
             new TwigFilter('dt', $this->formatDate(...)),
             new TwigFilter('tokens', $this->formatTokens(...)),
             new TwigFilter('filesize', $this->formatSize(...)),
+            new TwigFilter('pii_category', self::piiCategoryLabel(...)),
         ];
     }
 
@@ -76,5 +77,22 @@ final class AppExtension extends AbstractExtension
         }
 
         return number_format($size, 0 === $i ? 0 : 1, ',', '.').' '.$units[$i];
+    }
+
+    /**
+     * German labels for the PII screening categories shown in the document view.
+     */
+    public static function piiCategoryLabel(string $category): string
+    {
+        return match ($category) {
+            'email' => 'E-Mail-Adresse',
+            'iban' => 'IBAN',
+            'credit_card' => 'Kreditkartennummer',
+            'phone' => 'Telefonnummer',
+            'social_insurance_number' => 'Sozialversicherungsnummer',
+            'tax_number' => 'Steuernummer',
+            'ip_address' => 'IP-Adresse',
+            default => $category,
+        };
     }
 }
